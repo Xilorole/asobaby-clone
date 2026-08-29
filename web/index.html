@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#E8F4FD" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <title>Asobaby</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="fab-bar">
+        <button id="btn-random" class="fab" type="button" aria-label="ランダムに切り替え">🔀</button>
+        <button id="btn-select" class="fab" type="button" aria-label="ゲームを選ぶ">📋</button>
+      </div>
+
+      <div id="game-selection" class="overlay" hidden>
+        <div class="sheet">
+          <h1 class="sheet-title">あそびをえらぶ</h1>
+          <ul id="game-list" class="game-list"></ul>
+          <button id="btn-close-selection" class="close-btn" type="button">とじる</button>
+        </div>
+      </div>
+
+      <div id="start-gate" class="overlay">
+        <button id="btn-start" class="start-btn" type="button">
+          <span class="start-emoji">🫧</span>
+          <span class="start-label">あそぶ</span>
+        </button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

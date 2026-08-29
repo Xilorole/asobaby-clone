@@ -1,0 +1,188 @@
+/*
+ * 幼児が触る前提のスタイル。
+ * ピンチズーム・ダブルタップズーム・プルトゥリフレッシュ・テキスト選択・
+ * 長押しメニューをすべて封じている。
+ */
+
+:root {
+  --bg: #e8f4fd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  font-family:
+    "Zen Maru Gothic", system-ui, -apple-system, "Hiragino Maru Gothic ProN", sans-serif;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ─── フローティングボタン ─────────────────────── */
+
+#fab-bar {
+  position: absolute;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fab {
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 85%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fab:active {
+  transform: scale(0.92);
+}
+
+/* ─── オーバーレイ ─────────────────────────────── */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  background: rgb(0 0 0 / 45%);
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.sheet {
+  width: min(480px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px;
+  border-radius: 24px;
+  background: #fff;
+}
+
+.sheet-title {
+  margin: 0 0 16px;
+  font-size: 22px;
+  text-align: center;
+}
+
+.game-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.game-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: 16px;
+  background: #f1f6fb;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-card:active {
+  background: #dceafa;
+}
+
+.game-name {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.game-description {
+  font-size: 14px;
+  color: #5a6672;
+}
+
+.close-btn {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 16px;
+  background: #e3e8ee;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* ─── スタートゲート (音声解錠のためのユーザー操作) ─── */
+
+#start-gate {
+  background: var(--bg);
+}
+
+.start-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 48px;
+  border: none;
+  border-radius: 32px;
+  background: #4d96ff;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgb(77 150 255 / 40%);
+  touch-action: manipulation;
+}
+
+.start-btn:active {
+  transform: scale(0.96);
+}
+
+.start-emoji {
+  font-size: 64px;
+  line-height: 1;
+}
+
+.start-label {
+  font-size: 28px;
+  font-weight: 700;
+}
