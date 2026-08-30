@@ -141,7 +141,7 @@ const FIREWORK_COLORS: readonly Rgb[] = [
  */
 const DEFAULTS = {
   autoLaunchInterval: 1.6,
-  riseGravity: 4300,
+  riseGravity: 2600,
   fuseDarkTime: 0.13,
   holdInterval: 0.5,
   dragDistance: 72,
@@ -169,11 +169,13 @@ export const fireworksTuning = new TuningStore<FireworksTuning>("fireworks", DEF
       {
         key: "riseGravity",
         label: "上昇の減速",
-        min: 1500,
+        min: 600,
         max: 9000,
         step: 100,
         unit: "px/秒²",
-        help: "本物と同じく玉は無動力。大きいほど早く上がりきる (高い花火ほど時間がかかる)",
+        help:
+          "玉は無動力なので、初速 √(2gh) と上昇時間 √(2h/g) は両方これで決まる。" +
+          "小さくすると初速も下がるが、そのぶん上がるのが遅くなる。現在値は統計に出る",
       },
       {
         key: "fuseDarkTime",
@@ -417,9 +419,16 @@ export class FireworksGame extends GameView {
 
   override getDebugStats(): Record<string, string | number> {
     const dark = this.rockets.filter((r) => r.fuse <= 0).length;
+    // 初速と上昇時間は riseGravity から決まるので、詰めるときに見えるようにしておく。
+    // 画面の中ほど (y = 0.35H) で開く玉を代表値とする。
+    const rise = Math.max(this.screenHeight + this.dpToPx(8) - this.screenHeight * 0.35, 1);
+    const gravity = Math.max(TUNING.riseGravity, 100);
+    const v0 = Math.sqrt(2 * gravity * rise);
     return {
       "打ち上げ中": this.rockets.length,
       "導火が消えた玉": dark,
+      "初速 (中ほどで開く玉)": `${v0.toFixed(0)} px/秒`,
+      "上昇時間": `${(v0 / gravity).toFixed(2)} 秒`,
       "星": this.sparks.length,
       "煙": this.smoke.length,
       "触れている指": this.fingers.size,
