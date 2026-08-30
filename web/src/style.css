@@ -54,16 +54,23 @@ body {
 }
 
 .fab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 56px;
   height: 56px;
   border: none;
   border-radius: 50%;
   background: rgb(255 255 255 / 85%);
   box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
-  font-size: 24px;
-  line-height: 1;
+  color: #33414f;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+.fab .icon {
+  width: 26px;
+  height: 26px;
 }
 
 .fab:active {
@@ -111,9 +118,11 @@ body {
 }
 
 .game-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
   width: 100%;
   padding: 16px;
   border: none;
@@ -127,6 +136,17 @@ body {
 
 .game-card:active {
   background: #dceafa;
+}
+
+.game-icon {
+  grid-row: span 2;
+  display: flex;
+  color: #4d96ff;
+}
+
+.game-icon .icon {
+  width: 32px;
+  height: 32px;
 }
 
 .game-name {
@@ -177,9 +197,14 @@ body {
   transform: scale(0.96);
 }
 
-.start-emoji {
-  font-size: 64px;
-  line-height: 1;
+.start-icon {
+  display: flex;
+}
+
+.start-icon .icon {
+  width: 64px;
+  height: 64px;
+  stroke-width: 1.75;
 }
 
 .start-label {
@@ -189,15 +214,17 @@ body {
 
 /* ─── 設定コンソール (チューニング用) ───────────── */
 
-.fab-small {
-  width: 44px;
-  height: 44px;
-  font-size: 18px;
-  opacity: 0.55;
+/*
+ * 設定ボタンは他の FAB と同じ大きさにする。
+ * 「大人向けで目立たせたくない」は不透明度だけで表し、
+ * 寸法は揃えておく (揃っていないと並びが不揃いに見える)。
+ */
+.fab-quiet {
+  opacity: 0.5;
 }
 
 /* 長押し中であることを見せる */
-.fab-small.is-holding {
+.fab-quiet.is-holding {
   opacity: 1;
   transform: scale(1.12);
   transition: transform 0.7s ease-out;
@@ -226,14 +253,22 @@ body {
 }
 
 .tuning-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
   flex: none;
   border: none;
   border-radius: 50%;
   background: #e3e8ee;
-  font-size: 16px;
+  color: #33414f;
   cursor: pointer;
+}
+
+.tuning-close .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .tuning-stats {
@@ -270,8 +305,16 @@ body {
 }
 
 .tuning-game-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 8px;
   font-size: 15px;
+}
+
+.tuning-game-title .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .tuning-group {
@@ -339,6 +382,10 @@ body {
 }
 
 .tuning-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: 1;
   padding: 12px;
   border: none;
@@ -348,4 +395,22 @@ body {
   font-size: 13px;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+/* ─── アイコン (Lucide) ─────────────────────────── */
+
+/*
+ * 大きさは常に置かれた文脈側 (.fab .icon など) で決める。
+ * 既定は 1em にして、文字と並んだときに字面と揃うようにしておく。
+ */
+.icon {
+  width: 1em;
+  height: 1em;
+  display: block;
+  flex: none;
+}
+
+.icon-slot {
+  display: flex;
+  align-items: center;
 }

@@ -1,4 +1,5 @@
 import { games } from "../games/GameRegistry";
+import { createIcon } from "./icons";
 
 /**
  * ゲーム選択画面。
@@ -29,6 +30,9 @@ export function createGameSelection(onSelect: (gameId: string) => void): {
     button.type = "button";
     button.className = "game-card";
 
+    const icon = createIcon(game.icon);
+    icon.classList.add("game-icon");
+
     const name = document.createElement("span");
     name.className = "game-name";
     name.textContent = game.name;
@@ -37,7 +41,7 @@ export function createGameSelection(onSelect: (gameId: string) => void): {
     description.className = "game-description";
     description.textContent = game.description;
 
-    button.append(name, description);
+    button.append(icon, name, description);
     button.addEventListener("click", () => {
       close();
       onSelect(game.id);

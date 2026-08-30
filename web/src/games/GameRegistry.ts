@@ -8,7 +8,8 @@ import { BubblePopGame } from "./bubbles/BubblePopGame";
 export const games: readonly GameInfo[] = [
   {
     id: "bubble_pop",
-    name: "🫧 あわあわ",
+    name: "あわあわ",
+    icon: "droplets",
     description: "泡をタップしてパチン！",
     factory: (ctx) => new BubblePopGame(ctx),
   },

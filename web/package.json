@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "lucide-static": "^1.37.0",
     "typescript": "^5.9.2",
     "vite": "^7.1.3"
   }

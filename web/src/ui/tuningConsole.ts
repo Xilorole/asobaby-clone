@@ -1,5 +1,6 @@
 import type { TuningStore } from "../tuning/TuningStore";
 import { bubbleTuning } from "../games/bubbles/BubblePopGame";
+import { createIcon, setIcon, type IconName } from "./icons";
 
 /**
  * チューニング用の設定コンソール。
@@ -7,7 +8,7 @@ import { bubbleTuning } from "../games/bubbles/BubblePopGame";
  * 実機で動かしながらスライダーで値を詰めるためのもの。
  * 値は即座にゲームへ反映され、localStorage に保存される。
  *
- * 幼児が誤って開かないよう、⚙ ボタンは**長押し**でしか開かない。
+ * 幼児が誤って開かないよう、設定ボタンは**長押し**でしか開かない。
  */
 
 interface StatsSource {
@@ -15,8 +16,12 @@ interface StatsSource {
 }
 
 // 将来ゲームが増えたらここに足す
-const STORES: { title: string; store: TuningStore<Record<string, number>> }[] = [
-  { title: "🫧 あわあわ", store: bubbleTuning as unknown as TuningStore<Record<string, number>> },
+const STORES: { title: string; icon: IconName; store: TuningStore<Record<string, number>> }[] = [
+  {
+    title: "あわあわ",
+    icon: "droplets",
+    store: bubbleTuning as unknown as TuningStore<Record<string, number>>,
+  },
 ];
 
 export function createTuningConsole(statsSource: StatsSource): {
@@ -60,13 +65,13 @@ export function createTuningConsole(statsSource: StatsSource): {
   const buildSliders = (): void => {
     const fragments: HTMLElement[] = [];
 
-    for (const { title, store } of STORES) {
+    for (const { title, icon, store } of STORES) {
       const section = document.createElement("section");
       section.className = "tuning-game";
 
       const heading = document.createElement("h2");
       heading.className = "tuning-game-title";
-      heading.textContent = title;
+      heading.append(createIcon(icon), document.createTextNode(title));
       section.append(heading);
 
       for (const group of store.groups) {
@@ -166,7 +171,22 @@ export function createTuningConsole(statsSource: StatsSource): {
 
   const isOpen = (): boolean => !overlay.hidden;
 
+  setIcon(closeBtn, "x");
   closeBtn.addEventListener("click", close);
+
+  /** アイコンは据え置きで、文字だけ差し替えられるようにする。 */
+  function decorateAction(button: HTMLButtonElement, icon: IconName): (text: string) => void {
+    const label = document.createElement("span");
+    label.textContent = button.textContent ?? "";
+    button.textContent = "";
+    button.append(createIcon(icon), label);
+    return (text: string) => {
+      label.textContent = text;
+    };
+  }
+
+  const setCopyLabel = decorateAction(copyBtn, "copy");
+  decorateAction(resetBtn, "rotate-ccw");
 
   resetBtn.addEventListener("click", () => {
     for (const { store } of STORES) store.reset();
@@ -178,18 +198,14 @@ export function createTuningConsole(statsSource: StatsSource): {
     void navigator.clipboard
       ?.writeText(text)
       .then(() => {
-        copyBtn.textContent = "コピーした";
-        window.setTimeout(() => {
-          copyBtn.textContent = "値をコピー";
-        }, 1200);
+        setCopyLabel("コピーした");
+        window.setTimeout(() => setCopyLabel("値をコピー"), 1200);
       })
       .catch(() => {
         // クリップボードが使えない環境では console に出す
         console.log(text);
-        copyBtn.textContent = "コンソールに出力";
-        window.setTimeout(() => {
-          copyBtn.textContent = "値をコピー";
-        }, 1200);
+        setCopyLabel("コンソールに出力");
+        window.setTimeout(() => setCopyLabel("値をコピー"), 1200);
       });
   });
 

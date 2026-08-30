@@ -81,16 +81,16 @@ const DEFAULTS = {
   maxBubbles: 24,
   spawnInterval: 0.11,
   initialBubbles: 14,
-  radiusMin: 34,
-  radiusMax: 62,
+  radiusMin: 46,
+  radiusMax: 87,
   speedMin: 36,
-  speedMax: 84,
+  speedMax: 143,
   hitTolerance: 1.45,
   assistRadius: 70,
   dragPopDistance: 48,
   rewardStreak: 5,
   wobbleAmount: 15,
-  riseAcceleration: 0,
+  riseAcceleration: 9,
 };
 
 export type BubbleTuning = typeof DEFAULTS;

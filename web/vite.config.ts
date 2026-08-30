@@ -40,6 +40,11 @@ export default defineConfig({
     __BUILD_ID__: JSON.stringify(BUILD_ID),
   },
   plugins: [stampServiceWorker()],
+  // アイコンは Lucide の SVG を埋め込んでいる (ISC License)。
+  // `/*! */` の帰属表示を minify で消さない。
+  esbuild: {
+    legalComments: "inline",
+  },
   build: {
     target: "es2022",
     outDir: "dist",

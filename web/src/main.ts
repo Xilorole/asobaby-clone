@@ -7,6 +7,7 @@ import { createTuningConsole } from "./ui/tuningConsole";
 import { requestWakeLock, releaseWakeLock } from "./ui/wakeLock";
 import { audio } from "./audio/AudioEngine";
 import { watchForUpdates } from "./swUpdate";
+import { setIcon } from "./ui/icons";
 
 /**
  * ゲームホスト。
@@ -146,6 +147,13 @@ function boot(): void {
     throw new Error("Required DOM elements are missing");
   }
 
+  setIcon(btnTune, "settings");
+  setIcon(btnSound, "volume-2");
+  setIcon(btnRandom, "shuffle");
+  setIcon(btnSelect, "layout-grid");
+  const startIcon = document.querySelector(".start-icon");
+  if (startIcon) setIcon(startIcon, "play");
+
   const host = new GameHost(canvas);
   const selection = createGameSelection((gameId) => host.loadGame(gameId));
   const tuning = createTuningConsole(host);
@@ -180,7 +188,7 @@ function boot(): void {
   btnSound.addEventListener("click", () => {
     const muted = !audio.isMuted();
     audio.setMuted(muted);
-    btnSound.textContent = muted ? "🔇" : "🔊";
+    setIcon(btnSound, muted ? "volume-x" : "volume-2");
     btnSound.setAttribute("aria-label", muted ? "音を出す" : "音を消す");
   });
 
