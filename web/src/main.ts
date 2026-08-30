@@ -4,6 +4,7 @@ import type { GameView } from "./games/GameView";
 import { findById, games, randomGame } from "./games/GameRegistry";
 import { createGameSelection } from "./ui/gameSelection";
 import { requestWakeLock, releaseWakeLock } from "./ui/wakeLock";
+import { audio } from "./audio/AudioEngine";
 
 /**
  * ゲームホスト。
@@ -126,7 +127,8 @@ function boot(): void {
   const btnStart = document.querySelector<HTMLButtonElement>("#btn-start");
   const btnRandom = document.querySelector<HTMLButtonElement>("#btn-random");
   const btnSelect = document.querySelector<HTMLButtonElement>("#btn-select");
-  if (!canvas || !startGate || !btnStart || !btnRandom || !btnSelect) {
+  const btnSound = document.querySelector<HTMLButtonElement>("#btn-sound");
+  if (!canvas || !startGate || !btnStart || !btnRandom || !btnSelect || !btnSound) {
     throw new Error("Required DOM elements are missing");
   }
 
@@ -135,6 +137,13 @@ function boot(): void {
 
   btnRandom.addEventListener("click", () => host.switchToRandomGame());
   btnSelect.addEventListener("click", () => selection.open());
+
+  btnSound.addEventListener("click", () => {
+    const muted = !audio.isMuted();
+    audio.setMuted(muted);
+    btnSound.textContent = muted ? "🔇" : "🔊";
+    btnSound.setAttribute("aria-label", muted ? "音を出す" : "音を消す");
+  });
 
   /**
    * ブラウザは初回のユーザー操作まで音声再生を許可しないため、
@@ -145,6 +154,7 @@ function boot(): void {
     "click",
     () => {
       startGate.hidden = true;
+      audio.unlock();
       void requestWakeLock();
 
       const requestedGameId = location.hash.replace(/^#/, "");

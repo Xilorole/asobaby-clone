@@ -1,4 +1,5 @@
 import { GameView } from "../GameView";
+import { audio } from "../../audio/AudioEngine";
 
 interface Rgb {
   r: number;
@@ -23,6 +24,8 @@ interface Bubble {
   popping: boolean;
   /** 0..1 */
   popProgress: number;
+  /** 出現時のふくらむ演出 0..1 */
+  bornProgress: number;
 }
 
 interface PopParticle {
@@ -33,6 +36,16 @@ interface PopParticle {
   radius: number;
   color: Rgb;
   alpha: number;
+  /** きらきら (ごほうび) 用 */
+  sparkle: boolean;
+}
+
+/** 空振りしたときに出る波紋 */
+interface Ripple {
+  x: number;
+  y: number;
+  /** 0..1 */
+  progress: number;
 }
 
 /** 子供向けの鮮やかな色パレット */
@@ -47,7 +60,40 @@ const BUBBLE_COLORS: readonly Rgb[] = [
   { r: 0x20, g: 0xc9, b: 0x97 }, // ティール
 ];
 
-const SPAWN_INTERVAL = 0.4; // 秒ごとに泡を生成
+/**
+ * 2歳児向けのチューニング。
+ *
+ * 元の Android 版は「泡ゼロから 0.4 秒ごとに1個ずつ画面下から生成」だったため、
+ * 起動直後は画面に触れるものが何も無かった。幼児にとって数秒の空白は
+ * 「壊れている」のと同じなので、以下の方針に変えている。
+ *
+ *   - 起動時に画面全体へ泡を散らす (待たせない)
+ *   - 常に一定数を保つ (触るものが無い瞬間を作らない)
+ *   - 当たり判定を広く、かつ「一番近い泡」を拾う (空振りさせない)
+ *   - どこを触っても必ず音と絵が返る (無反応を作らない)
+ */
+const TUNING = {
+  /** 画面に保つ泡の最低数 */
+  minBubbles: 9,
+  /** 泡の上限 (詰め込みすぎない) */
+  maxBubbles: 16,
+  /** 補充の間隔 (秒)。元は 0.4 */
+  spawnInterval: 0.22,
+  /** 起動時に散らす泡の数 */
+  initialBubbles: 10,
+  /** 半径 (px)。元は 20〜45 で、幼児の指には小さい */
+  radiusMin: 34,
+  radiusMax: 62,
+  /** 上昇速度 (px/秒)。元は 30〜70。ゆっくりにして滞空時間を伸ばす */
+  speedMin: 18,
+  speedMax: 42,
+  /** 当たり判定の甘さ。半径のこの倍数まで当たりとみなす */
+  hitTolerance: 1.45,
+  /** さらに、この距離 (px) 以内に泡があれば引き寄せて当たりにする */
+  assistRadius: 70,
+  /** この数だけ連続で割るとごほうび */
+  rewardStreak: 5,
+} as const;
 
 function rgbCss(c: Rgb): string {
   return `rgb(${c.r}, ${c.g}, ${c.b})`;
@@ -62,6 +108,10 @@ function randomFloat(): number {
   return Math.random();
 }
 
+function randomRange(min: number, max: number): number {
+  return min + Math.random() * (max - min);
+}
+
 function randomInt(minInclusive: number, maxExclusive: number): number {
   return minInclusive + Math.floor(Math.random() * (maxExclusive - minInclusive));
 }
@@ -70,12 +120,18 @@ function randomInt(minInclusive: number, maxExclusive: number): number {
  * 泡タップゲーム。
  * 画面下から泡が浮かび上がり、タップすると弾けて消える。
  *
- * Android 版 `BubblePopGameView.kt` の移植。
+ * Android 版 `BubblePopGameView.kt` の移植 + 2歳児向けの調整。
  */
 export class BubblePopGame extends GameView {
   private readonly bubbles: Bubble[] = [];
   private readonly particles: PopParticle[] = [];
+  private readonly ripples: Ripple[] = [];
   private spawnTimer = 0;
+
+  /** 連続ヒット数。音階を上げるのに使う */
+  private streak = 0;
+  /** 直近のヒットからの経過秒。途切れたら streak をリセットする */
+  private sinceLastPop = 0;
 
   constructor(ctx: CanvasRenderingContext2D) {
     super(ctx);
@@ -87,7 +143,11 @@ export class BubblePopGame extends GameView {
   override startGame(): void {
     this.bubbles.length = 0;
     this.particles.length = 0;
+    this.ripples.length = 0;
     this.spawnTimer = 0;
+    this.streak = 0;
+    this.sinceLastPop = 0;
+    this.fillInitialBubbles();
     this.startGameLoop();
   }
 
@@ -95,6 +155,7 @@ export class BubblePopGame extends GameView {
     this.stopGameLoop();
     this.bubbles.length = 0;
     this.particles.length = 0;
+    this.ripples.length = 0;
   }
 
   override pauseGame(): void {
@@ -105,42 +166,100 @@ export class BubblePopGame extends GameView {
     this.startGameLoop();
   }
 
+  override onSizeChanged(width: number, height: number): void {
+    const hadNoSize = this.screenWidth === 0 || this.screenHeight === 0;
+    super.onSizeChanged(width, height);
+    // 初回にサイズが確定した時点で、まだ泡が無ければ散らす
+    if (hadNoSize && this.bubbles.length === 0) {
+      this.fillInitialBubbles();
+    }
+  }
+
+  /** 起動直後に待たせないよう、画面全体へ泡を散らしておく。 */
+  private fillInitialBubbles(): void {
+    if (this.screenWidth === 0 || this.screenHeight === 0) return;
+    for (let i = 0; i < TUNING.initialBubbles; i++) {
+      const bubble = this.createBubble();
+      // 画面の下 85% に散らす (上端ぎりぎりだとすぐ消えてしまう)
+      bubble.y = randomRange(this.screenHeight * 0.12, this.screenHeight * 0.97);
+      bubble.bornProgress = 1;
+      this.bubbles.push(bubble);
+    }
+  }
+
   // ─── 更新 ──────────────────────────────────────
 
   override updateGame(deltaTime: number): void {
     if (this.screenWidth === 0 || this.screenHeight === 0) return;
 
-    // 泡の生成
-    this.spawnTimer += deltaTime;
-    while (this.spawnTimer >= SPAWN_INTERVAL) {
-      this.spawnTimer -= SPAWN_INTERVAL;
-      this.spawnBubble();
+    // 連続ヒットの途切れ判定
+    this.sinceLastPop += deltaTime;
+    if (this.sinceLastPop > 1.6) {
+      this.streak = 0;
     }
 
-    // 泡の更新
+    this.updateSpawning(deltaTime);
+    this.updateBubbles(deltaTime);
+    this.updateParticles(deltaTime);
+    this.updateRipples(deltaTime);
+  }
+
+  private updateSpawning(deltaTime: number): void {
+    const alive = this.bubbles.filter((b) => !b.popping).length;
+
+    // 触るものが無い時間を作らないため、下限を割ったら間隔を待たずに補充する
+    if (alive < TUNING.minBubbles) {
+      const deficit = TUNING.minBubbles - alive;
+      for (let i = 0; i < deficit; i++) {
+        this.spawnBubble();
+      }
+    }
+
+    this.spawnTimer += deltaTime;
+    while (this.spawnTimer >= TUNING.spawnInterval) {
+      this.spawnTimer -= TUNING.spawnInterval;
+      if (this.bubbles.length < TUNING.maxBubbles) {
+        this.spawnBubble();
+      }
+    }
+  }
+
+  private updateBubbles(deltaTime: number): void {
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const bubble = this.bubbles[i]!;
+
+      // 出現時のふくらみ
+      if (bubble.bornProgress < 1) {
+        bubble.bornProgress = Math.min(bubble.bornProgress + deltaTime * 5, 1);
+      }
 
       if (bubble.popping) {
         bubble.popProgress += deltaTime * 4; // 0.25秒で消える
         if (bubble.popProgress >= 1) {
           this.bubbles.splice(i, 1);
         }
-      } else {
-        // 上昇
-        bubble.y -= bubble.speed * deltaTime;
-        // 横揺れ
-        bubble.wobblePhase += bubble.wobbleSpeed * deltaTime;
-        bubble.x += Math.sin(bubble.wobblePhase) * bubble.wobbleAmount * deltaTime;
+        continue;
+      }
 
-        // 画面外に出たら削除
-        if (bubble.y + bubble.radius < 0) {
-          this.bubbles.splice(i, 1);
-        }
+      // 上昇
+      bubble.y -= bubble.speed * deltaTime;
+      // 横揺れ
+      bubble.wobblePhase += bubble.wobbleSpeed * deltaTime;
+      bubble.x += Math.sin(bubble.wobblePhase) * bubble.wobbleAmount * deltaTime;
+
+      // 横方向は画面内に収める (端で見切れて触れないのを防ぐ)
+      const margin = bubble.radius;
+      if (bubble.x < margin) bubble.x = margin;
+      if (bubble.x > this.screenWidth - margin) bubble.x = this.screenWidth - margin;
+
+      // 画面外に出たら削除
+      if (bubble.y + bubble.radius < 0) {
+        this.bubbles.splice(i, 1);
       }
     }
+  }
 
-    // パーティクルの更新
+  private updateParticles(deltaTime: number): void {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]!;
       p.x += p.vx * deltaTime;
@@ -154,11 +273,33 @@ export class BubblePopGame extends GameView {
     }
   }
 
+  private updateRipples(deltaTime: number): void {
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const r = this.ripples[i]!;
+      r.progress += deltaTime * 2.6;
+      if (r.progress >= 1) {
+        this.ripples.splice(i, 1);
+      }
+    }
+  }
+
   // ─── 描画 ──────────────────────────────────────
 
   protected override onDraw(): void {
     super.onDraw();
     const ctx = this.ctx;
+
+    // 波紋 (泡の下に描く)
+    for (const r of this.ripples) {
+      const radius = 12 + r.progress * 58;
+      ctx.globalAlpha = (1 - r.progress) * 0.5;
+      ctx.strokeStyle = "#4D96FF";
+      ctx.lineWidth = 4 * (1 - r.progress) + 1;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
 
     // 泡を描画
     for (const bubble of this.bubbles) {
@@ -168,7 +309,7 @@ export class BubblePopGame extends GameView {
     // パーティクルを描画
     for (const p of this.particles) {
       ctx.globalAlpha = Math.min(Math.max(p.alpha, 0), 1);
-      ctx.fillStyle = rgbCss(p.color);
+      ctx.fillStyle = p.sparkle ? "#FFFFFF" : rgbCss(p.color);
       ctx.beginPath();
       ctx.arc(p.x, p.y, Math.max(p.radius, 0), 0, Math.PI * 2);
       ctx.fill();
@@ -178,10 +319,11 @@ export class BubblePopGame extends GameView {
 
   private drawBubble(bubble: Bubble): void {
     const ctx = this.ctx;
-    // 弾ける時に膨らむ
-    const scale = bubble.popping ? 1 + bubble.popProgress * 0.5 : 1;
+    // 弾ける時に膨らみ、生まれる時にふくらむ
+    const popScale = bubble.popping ? 1 + bubble.popProgress * 0.5 : 1;
+    const bornScale = 0.3 + bubble.bornProgress * 0.7;
     const alpha = bubble.popping ? Math.min(Math.max(1 - bubble.popProgress, 0), 1) : 1;
-    const r = bubble.radius * scale;
+    const r = bubble.radius * popScale * bornScale;
 
     // グラデーションで立体感を出す
     const gx = bubble.x - r * 0.3;
@@ -208,26 +350,74 @@ export class BubblePopGame extends GameView {
   // ─── タッチ ────────────────────────────────────
 
   override onPointerDown(x: number, y: number): void {
+    const bubble = this.findTarget(x, y);
+    if (bubble) {
+      this.popBubble(bubble);
+      return;
+    }
+    // 空振り。それでも必ず何かを返す (無反応にしない)
+    this.ripples.push({ x, y, progress: 0 });
+    audio.miss();
+    this.streak = 0;
+  }
+
+  /** ドラッグでもなぞって割れるようにする (指を滑らせる遊び方への対応)。 */
+  override onPointerMove(x: number, y: number): void {
+    const bubble = this.findTarget(x, y);
+    if (bubble) {
+      this.popBubble(bubble);
+    }
+  }
+
+  /**
+   * タップ位置から割る泡を選ぶ。
+   * まず通常の当たり判定、外れたら `assistRadius` 内で最も近い泡を拾う。
+   * 幼児の指は狙いが不正確なので、寛容に判定する。
+   */
+  private findTarget(x: number, y: number): Bubble | null {
+    let nearest: Bubble | null = null;
+    let nearestDist = Infinity;
+
     // 最前面 (最後に追加された) の泡から確認
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const bubble = this.bubbles[i]!;
       if (bubble.popping) continue;
 
       const dist = Math.hypot(x - bubble.x, y - bubble.y);
-      if (dist <= bubble.radius * 1.2) {
-        // 少し大きめの当たり判定
-        this.popBubble(bubble);
-        break;
+      if (dist <= bubble.radius * TUNING.hitTolerance) {
+        return bubble;
+      }
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearest = bubble;
       }
     }
+
+    return nearestDist <= TUNING.assistRadius ? nearest : null;
   }
 
   private popBubble(bubble: Bubble): void {
     bubble.popping = true;
     bubble.popProgress = 0;
 
-    // パーティクル生成
-    const particleCount = randomInt(5, 10);
+    // 音: 大きい泡ほど低く、連続ヒットで音階が上がる
+    const sizeRatio =
+      (bubble.radius - TUNING.radiusMin) / (TUNING.radiusMax - TUNING.radiusMin);
+    audio.pop(Math.min(Math.max(sizeRatio, 0), 1), this.streak);
+
+    this.streak++;
+    this.sinceLastPop = 0;
+
+    const isReward = this.streak > 0 && this.streak % TUNING.rewardStreak === 0;
+    if (isReward) {
+      audio.reward();
+    }
+
+    this.emitParticles(bubble, isReward);
+  }
+
+  private emitParticles(bubble: Bubble, sparkle: boolean): void {
+    const particleCount = sparkle ? randomInt(14, 20) : randomInt(6, 11);
     for (let i = 0; i < particleCount; i++) {
       const angle = randomFloat() * Math.PI * 2;
       const speed = randomFloat() * 300 + 100;
@@ -239,30 +429,36 @@ export class BubblePopGame extends GameView {
         radius: randomFloat() * 6 + 3,
         color: bubble.color,
         alpha: 1,
+        sparkle: sparkle && i % 2 === 0,
       });
     }
   }
 
   // ─── 泡の生成 ──────────────────────────────────
 
-  private spawnBubble(): void {
-    const radius = this.dpToPx(randomFloat() * 25 + 20); // 20〜45dp
+  private createBubble(): Bubble {
+    const radius = this.dpToPx(randomRange(TUNING.radiusMin, TUNING.radiusMax));
     const color = BUBBLE_COLORS[randomInt(0, BUBBLE_COLORS.length)]!;
     // ハイライト色 (少し明るくする)
     const highlightColor = lightenColor(color, 0.5);
 
-    this.bubbles.push({
+    return {
       x: randomFloat() * (this.screenWidth - radius * 2) + radius,
       y: this.screenHeight + radius,
       radius,
       color,
       highlightColor,
-      speed: this.dpToPx(randomFloat() * 40 + 30), // 30〜70dp/秒
+      speed: this.dpToPx(randomRange(TUNING.speedMin, TUNING.speedMax)),
       wobbleSpeed: randomFloat() * 3 + 1,
       wobbleAmount: this.dpToPx(randomFloat() * 15 + 5),
       wobblePhase: randomFloat() * Math.PI * 2,
       popping: false,
       popProgress: 0,
-    });
+      bornProgress: 0,
+    };
+  }
+
+  private spawnBubble(): void {
+    this.bubbles.push(this.createBubble());
   }
 }
