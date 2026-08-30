@@ -1,5 +1,9 @@
 import type { TuningStore } from "../tuning/TuningStore";
 import { bubbleTuning } from "../games/bubbles/BubblePopGame";
+import { animalTuning } from "../games/animal/AnimalEmojiGame";
+import { memoryTuning } from "../games/memory/MemoryCardGame";
+import { fireworksTuning } from "../games/fireworks/FireworksGame";
+import { hiraganaTuning } from "../games/hiragana/HiraganaGame";
 import { createIcon, setIcon, type IconName } from "./icons";
 
 /**
@@ -15,13 +19,16 @@ interface StatsSource {
   getStats(): Record<string, string | number>;
 }
 
-// 将来ゲームが増えたらここに足す
-const STORES: { title: string; icon: IconName; store: TuningStore<Record<string, number>> }[] = [
-  {
-    title: "あわあわ",
-    icon: "droplets",
-    store: bubbleTuning as unknown as TuningStore<Record<string, number>>,
-  },
+type AnyStore = TuningStore<Record<string, number>>;
+const asAny = (s: unknown): AnyStore => s as AnyStore;
+
+// ゲームを追加したらここに足す (GameRegistry と同じ並びにしておく)
+const STORES: { title: string; icon: IconName; store: AnyStore }[] = [
+  { title: "あわあわ", icon: "droplets", store: asAny(bubbleTuning) },
+  { title: "どうぶつ", icon: "rabbit", store: asAny(animalTuning) },
+  { title: "しんけいすいじゃく", icon: "spade", store: asAny(memoryTuning) },
+  { title: "はなび", icon: "sparkles", store: asAny(fireworksTuning) },
+  { title: "ひらがな", icon: "languages", store: asAny(hiraganaTuning) },
 ];
 
 export function createTuningConsole(statsSource: StatsSource): {

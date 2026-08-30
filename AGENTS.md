@@ -7,9 +7,9 @@
 - **Web**: `web/` — TypeScript + Vite、PWA (standalone) 前提
 - **Android (移植元 / 段階的に廃止)**: `android/`、`dev.asobaby.app`、Gradle (Kotlin DSL)、minSdk 24、targetSdk 35
 
-> ⚠️ `android/` は残り 4 ゲーム (`animal_emoji` / `memory_card` / `fireworks` / `hiragana`) の
-> **移植元リファレンスとして残している**。全ゲームの移植完了後に Android 向けの
-> ソース・ワークフロー (`build.yml` / `check-version.yml` / `staging.yml`) ごと削除する。
+> ⚠️ **全 5 ゲームの移植は完了した**。`android/` はもはや参照専用で、
+> ソースと Android 向けワークフロー (`build.yml` / `check-version.yml` / `staging.yml`) は
+> いつ削除してもよい状態にある。
 
 ## Web (`web/`)
 

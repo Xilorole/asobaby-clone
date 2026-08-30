@@ -8,6 +8,7 @@ import { requestWakeLock, releaseWakeLock } from "./ui/wakeLock";
 import { audio } from "./audio/AudioEngine";
 import { watchForUpdates } from "./swUpdate";
 import { setIcon } from "./ui/icons";
+import { createMathGate } from "./ui/mathGate";
 
 /**
  * ゲームホスト。
@@ -162,27 +163,14 @@ function boot(): void {
   btnSelect.addEventListener("click", () => selection.open());
 
   /**
-   * 設定コンソールは長押しでのみ開く。
-   * 幼児が触るアプリなので、単発のタップで開いてしまわないようにしている。
+   * 設定コンソールはかけ算を解かないと開かない。
+   *
+   * 以前は長押し (0.7 秒) にしていたが、幼児は「押すと何か起きる」ものを
+   * 見つけると繰り返し押すので、いつかは押し続けてしまう。
+   * 押しても解けないものを挟むほうが確実だった。
    */
-  let holdTimer = 0;
-  const startHold = (): void => {
-    window.clearTimeout(holdTimer);
-    btnTune.classList.add("is-holding");
-    holdTimer = window.setTimeout(() => {
-      btnTune.classList.remove("is-holding");
-      tuning.open();
-    }, 700);
-  };
-  const cancelHold = (): void => {
-    window.clearTimeout(holdTimer);
-    btnTune.classList.remove("is-holding");
-  };
-  btnTune.addEventListener("pointerdown", startHold);
-  btnTune.addEventListener("pointerup", cancelHold);
-  btnTune.addEventListener("pointerleave", cancelHold);
-  btnTune.addEventListener("pointercancel", cancelHold);
-  // 長押しによるテキスト選択・コンテキストメニューを抑止する
+  const gate = createMathGate({ onPass: () => tuning.open() });
+  btnTune.addEventListener("click", () => gate.open());
   btnTune.addEventListener("contextmenu", (e) => e.preventDefault());
 
   btnSound.addEventListener("click", () => {

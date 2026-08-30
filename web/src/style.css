@@ -215,20 +215,41 @@ body {
 /* ─── 設定コンソール (チューニング用) ───────────── */
 
 /*
- * 設定ボタンは他の FAB と同じ大きさにする。
- * 「大人向けで目立たせたくない」は不透明度だけで表し、
- * 寸法は揃えておく (揃っていないと並びが不揃いに見える)。
+ * 設定ボタン (すかし)。
+ *
+ * 円も影も背景も付けない。子供は「押せそうな見た目」に反応するので、
+ * ボタンらしさを消したほうが触られにくい。
+ * 右上に置くのも、右下の FAB 群 = 子供が押していい場所、と
+ * 住み分けるため。
  */
-.fab-quiet {
-  opacity: 0.5;
+.watermark {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: #33414f;
+  opacity: 0.16;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-/* 長押し中であることを見せる */
-.fab-quiet.is-holding {
-  opacity: 1;
-  transform: scale(1.12);
-  transition: transform 0.7s ease-out;
-  background: #ffe08a;
+.watermark .icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.5;
+}
+
+/* 押しても見た目を変えない (反応があると子供が繰り返し押すため) */
+.watermark:active {
+  opacity: 0.16;
 }
 
 .tuning-sheet {
@@ -413,4 +434,76 @@ body {
 .icon-slot {
   display: flex;
   align-items: center;
+}
+
+/* ─── かけ算の関門 ─────────────────────────────── */
+
+.math-sheet {
+  width: min(400px, 100%);
+  text-align: center;
+}
+
+.math-lead {
+  margin: 0;
+  font-size: 13px;
+  color: #8a94a0;
+}
+
+.math-question {
+  margin: 8px 0 20px;
+  font-size: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.math-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.math-choice {
+  padding: 18px 0;
+  border: none;
+  border-radius: 14px;
+  background: #eef3f9;
+  font: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.math-choice:active {
+  background: #dceafa;
+}
+
+/* 誤答。責める色は使わず、軽く揺らすだけにとどめる */
+#math-gate.is-wrong .math-sheet {
+  animation: math-shake 0.3s ease;
+}
+
+@keyframes math-shake {
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+.math-cancel {
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: #8a94a0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.math-progress {
+  margin: -12px 0 16px;
+  font-size: 14px;
+  letter-spacing: 4px;
+  color: #a9b3bf;
 }

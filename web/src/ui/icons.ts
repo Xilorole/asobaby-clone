@@ -21,6 +21,10 @@ import droplets from "lucide-static/icons/droplets.svg?raw";
 import play from "lucide-static/icons/play.svg?raw";
 import copy from "lucide-static/icons/copy.svg?raw";
 import rotateCcw from "lucide-static/icons/rotate-ccw.svg?raw";
+import rabbit from "lucide-static/icons/rabbit.svg?raw";
+import spade from "lucide-static/icons/spade.svg?raw";
+import sparkles from "lucide-static/icons/sparkles.svg?raw";
+import languages from "lucide-static/icons/languages.svg?raw";
 
 const SOURCES = {
   settings,
@@ -33,6 +37,10 @@ const SOURCES = {
   play,
   copy,
   "rotate-ccw": rotateCcw,
+  rabbit,
+  spade,
+  sparkles,
+  languages,
 } as const;
 
 export type IconName = keyof typeof SOURCES;

@@ -137,6 +137,137 @@ class AudioEngine {
       osc.stop(t + 0.27);
     });
   }
+
+  // ─── 汎用 (ゲーム共通) ──────────────────────────
+
+  /**
+   * 単発の音。各ゲームが独自の効果音を組み立てるための土台。
+   *
+   * @param freq     基音 (Hz)
+   * @param duration 長さ (秒)
+   * @param options  波形・音量・終端周波数 (指定するとその高さへ滑る)
+   */
+  tone(
+    freq: number,
+    duration: number,
+    options: { type?: OscillatorType; volume?: number; endFreq?: number; delay?: number } = {},
+  ): void {
+    if (!this.ready) return;
+    const ctx = this.ctx!;
+    const now = ctx.currentTime + (options.delay ?? 0);
+    const volume = options.volume ?? 0.5;
+
+    const osc = ctx.createOscillator();
+    osc.type = options.type ?? "sine";
+    osc.frequency.setValueAtTime(freq, now);
+    if (options.endFreq !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(options.endFreq, 1), now + duration);
+    }
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.master!);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  /**
+   * 音を順に鳴らす (アルペジオ)。
+   * 半音のリストを渡すと、`root` からの相対で鳴らす。
+   */
+  arpeggio(
+    semitones: readonly number[],
+    options: { root?: number; step?: number; type?: OscillatorType; volume?: number } = {},
+  ): void {
+    const root = options.root ?? 523.25;
+    const step = options.step ?? 0.07;
+    semitones.forEach((st, i) => {
+      this.tone(root * semitone(st), 0.25, {
+        type: options.type ?? "triangle",
+        volume: options.volume ?? 0.45,
+        delay: i * step,
+      });
+    });
+  }
+
+  /**
+   * ノイズの破裂音。花火の「ドン」や打撃音に使う。
+   * オシレーターでは作れない質感なのでバッファを合成する。
+   */
+  burst(duration = 0.4, options: { volume?: number; cutoff?: number } = {}): void {
+    if (!this.ready) return;
+    const ctx = this.ctx!;
+    const now = ctx.currentTime;
+
+    const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
+    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i++) {
+      // 時間とともに減衰させて「シュワー」と消えるようにする
+      data[i] = (Math.random() * 2 - 1) * (1 - i / frames) ** 2;
+    }
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(options.cutoff ?? 1800, now);
+    filter.frequency.exponentialRampToValueAtTime(200, now + duration);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(options.volume ?? 0.5, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master!);
+    source.start(now);
+  }
+
+  /**
+   * mp3 などの音声ファイルを鳴らす。ひらがなの読み上げ用。
+   * 合成では作れない「人の声」だけがこちらを使う。
+   * 同じ URL は一度だけ取得してデコード結果を使い回す。
+   */
+  async playFile(url: string): Promise<void> {
+    if (!this.ready) return;
+    const ctx = this.ctx!;
+    let buffer = this.fileCache.get(url);
+    if (buffer === undefined) {
+      const pending = this.filePending.get(url);
+      if (pending) {
+        buffer = await pending;
+      } else {
+        const load = fetch(url)
+          .then((r) => r.arrayBuffer())
+          .then((raw) => ctx.decodeAudioData(raw));
+        this.filePending.set(url, load);
+        try {
+          buffer = await load;
+          this.fileCache.set(url, buffer);
+        } catch {
+          // 音が無くてもゲームは続けられる
+          return;
+        } finally {
+          this.filePending.delete(url);
+        }
+      }
+    }
+    // await の間にミュートされたかもしれない
+    if (!this.ready) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.master!);
+    source.start();
+  }
+
+  private readonly fileCache = new Map<string, AudioBuffer>();
+  private readonly filePending = new Map<string, Promise<AudioBuffer>>();
 }
 
 export const audio = new AudioEngine();

@@ -18,11 +18,27 @@
     <div id="app">
       <canvas id="game-canvas"></canvas>
 
+      <!--
+        設定は大人だけのもの。子供の指が届く右下の並びから外し、
+        右上に「すかし」として置く。円も影も付けないので、
+        押せるものだと気づかれにくい。
+      -->
+      <button id="btn-tune" class="watermark" type="button" aria-label="設定コンソール"></button>
+
       <div id="fab-bar">
-        <button id="btn-tune" class="fab fab-quiet" type="button" aria-label="設定コンソール (長押し)"></button>
         <button id="btn-sound" class="fab" type="button" aria-label="音を消す"></button>
         <button id="btn-random" class="fab" type="button" aria-label="ランダムに切り替え"></button>
         <button id="btn-select" class="fab" type="button" aria-label="ゲームを選ぶ"></button>
+      </div>
+
+      <div id="math-gate" class="overlay" hidden>
+        <div class="sheet math-sheet">
+          <p class="math-lead">おとなのひとへ</p>
+          <p id="math-question" class="math-question"></p>
+          <p id="math-progress" class="math-progress"></p>
+          <div id="math-choices" class="math-choices"></div>
+          <button id="btn-math-cancel" class="math-cancel" type="button">とじる</button>
+        </div>
       </div>
 
       <div id="tuning-console" class="overlay" hidden>
