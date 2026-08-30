@@ -3,6 +3,7 @@ import type { GameInfo } from "./games/GameInfo";
 import type { GameView } from "./games/GameView";
 import { findById, games, randomGame } from "./games/GameRegistry";
 import { createGameSelection } from "./ui/gameSelection";
+import { createTuningConsole } from "./ui/tuningConsole";
 import { requestWakeLock, releaseWakeLock } from "./ui/wakeLock";
 import { audio } from "./audio/AudioEngine";
 
@@ -16,6 +17,14 @@ class GameHost {
   private readonly ctx: CanvasRenderingContext2D;
   private currentGame: GameView | null = null;
   private currentGameId: string | null = null;
+
+  /** 設定コンソール用。現在のゲームの統計を返す。 */
+  getStats(): Record<string, string | number> {
+    const base: Record<string, string | number> = {
+      "画面サイズ": `${Math.round(this.canvas.clientWidth)}×${Math.round(this.canvas.clientHeight)}`,
+    };
+    return { ...base, ...(this.currentGame?.getDebugStats() ?? {}) };
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -130,15 +139,41 @@ function boot(): void {
   const btnRandom = document.querySelector<HTMLButtonElement>("#btn-random");
   const btnSelect = document.querySelector<HTMLButtonElement>("#btn-select");
   const btnSound = document.querySelector<HTMLButtonElement>("#btn-sound");
-  if (!canvas || !startGate || !btnStart || !btnRandom || !btnSelect || !btnSound) {
+  const btnTune = document.querySelector<HTMLButtonElement>("#btn-tune");
+  if (!canvas || !startGate || !btnStart || !btnRandom || !btnSelect || !btnSound || !btnTune) {
     throw new Error("Required DOM elements are missing");
   }
 
   const host = new GameHost(canvas);
   const selection = createGameSelection((gameId) => host.loadGame(gameId));
+  const tuning = createTuningConsole(host);
 
   btnRandom.addEventListener("click", () => host.switchToRandomGame());
   btnSelect.addEventListener("click", () => selection.open());
+
+  /**
+   * 設定コンソールは長押しでのみ開く。
+   * 幼児が触るアプリなので、単発のタップで開いてしまわないようにしている。
+   */
+  let holdTimer = 0;
+  const startHold = (): void => {
+    window.clearTimeout(holdTimer);
+    btnTune.classList.add("is-holding");
+    holdTimer = window.setTimeout(() => {
+      btnTune.classList.remove("is-holding");
+      tuning.open();
+    }, 700);
+  };
+  const cancelHold = (): void => {
+    window.clearTimeout(holdTimer);
+    btnTune.classList.remove("is-holding");
+  };
+  btnTune.addEventListener("pointerdown", startHold);
+  btnTune.addEventListener("pointerup", cancelHold);
+  btnTune.addEventListener("pointerleave", cancelHold);
+  btnTune.addEventListener("pointercancel", cancelHold);
+  // 長押しによるテキスト選択・コンテキストメニューを抑止する
+  btnTune.addEventListener("contextmenu", (e) => e.preventDefault());
 
   btnSound.addEventListener("click", () => {
     const muted = !audio.isMuted();

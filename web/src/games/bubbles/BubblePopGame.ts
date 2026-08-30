@@ -1,5 +1,6 @@
 import { GameView } from "../GameView";
 import { audio } from "../../audio/AudioEngine";
+import { TuningStore } from "../../tuning/TuningStore";
 
 interface Rgb {
   r: number;
@@ -72,35 +73,121 @@ const BUBBLE_COLORS: readonly Rgb[] = [
  *   - 当たり判定を広く、かつ「一番近い泡」を拾う (空振りさせない)
  *   - どこを触っても必ず音と絵が返る (無反応を作らない)
  *   - 1タップで割れるのは1個だけ (押した数と割れた数を一致させる)
+ *
+ * 値は設定コンソール (⚙ を長押し) から実機で変更でき、localStorage に残る。
  */
-const TUNING = {
-  /** 画面に保つ泡の最低数 */
+const DEFAULTS = {
   minBubbles: 14,
-  /** 泡の上限 (詰め込みすぎない) */
   maxBubbles: 24,
-  /** 補充の間隔 (秒)。元は 0.4 */
   spawnInterval: 0.11,
-  /** 起動時に散らす泡の数 */
   initialBubbles: 14,
-  /** 半径 (px)。元は 20〜45 で、幼児の指には小さい */
   radiusMin: 34,
   radiusMax: 62,
-  /** 上昇速度 (px/秒)。元は 30〜70。ゆっくりにして滞空時間を伸ばす */
-  speedMin: 18,
-  speedMax: 42,
-  /** 当たり判定の甘さ。半径のこの倍数まで当たりとみなす */
+  speedMin: 36,
+  speedMax: 84,
   hitTolerance: 1.45,
-  /** さらに、この距離 (px) 以内に泡があれば引き寄せて当たりにする */
   assistRadius: 70,
-  /**
-   * なぞって割るとき、前に割った位置からこの距離 (px) 動くまで次を割らない。
-   * これが無いと、タップ時の指のわずかな揺れ (pointermove) で
-   * 1回のタップから複数の泡が割れてしまう。
-   */
   dragPopDistance: 48,
-  /** この数だけ連続で割るとごほうび */
   rewardStreak: 5,
-} as const;
+  wobbleAmount: 15,
+  riseAcceleration: 0,
+};
+
+export type BubbleTuning = typeof DEFAULTS;
+
+export const bubbleTuning = new TuningStore<BubbleTuning>("bubble_pop", DEFAULTS, [
+  {
+    title: "泡の量",
+    fields: [
+      {
+        key: "minBubbles",
+        label: "画面に保つ数",
+        min: 1,
+        max: 40,
+        step: 1,
+        unit: "個",
+        help: "これを下回ると即座に画面内へ補充する",
+      },
+      { key: "maxBubbles", label: "上限", min: 1, max: 60, step: 1, unit: "個" },
+      {
+        key: "initialBubbles",
+        label: "開始時の数",
+        min: 0,
+        max: 40,
+        step: 1,
+        unit: "個",
+        help: "反映には切り替え (🔀) が必要",
+      },
+      {
+        key: "spawnInterval",
+        label: "補充の間隔",
+        min: 0.02,
+        max: 1,
+        step: 0.01,
+        unit: "秒",
+      },
+    ],
+  },
+  {
+    title: "動き",
+    fields: [
+      { key: "speedMin", label: "上昇速度 (最小)", min: 5, max: 300, step: 1, unit: "px/秒" },
+      { key: "speedMax", label: "上昇速度 (最大)", min: 5, max: 300, step: 1, unit: "px/秒" },
+      {
+        key: "riseAcceleration",
+        label: "加速",
+        min: 0,
+        max: 100,
+        step: 1,
+        unit: "px/秒²",
+        help: "0 なら等速。上げると上へ行くほど速くなる",
+      },
+      { key: "wobbleAmount", label: "横揺れの幅", min: 0, max: 80, step: 1, unit: "px" },
+    ],
+  },
+  {
+    title: "大きさ",
+    fields: [
+      { key: "radiusMin", label: "半径 (最小)", min: 8, max: 120, step: 1, unit: "px" },
+      { key: "radiusMax", label: "半径 (最大)", min: 8, max: 160, step: 1, unit: "px" },
+    ],
+  },
+  {
+    title: "操作",
+    fields: [
+      {
+        key: "hitTolerance",
+        label: "当たり判定の甘さ",
+        min: 1,
+        max: 3,
+        step: 0.05,
+        unit: "×半径",
+      },
+      {
+        key: "assistRadius",
+        label: "吸い付く距離",
+        min: 0,
+        max: 200,
+        step: 5,
+        unit: "px",
+        help: "外しても、この距離内の一番近い泡を割る",
+      },
+      {
+        key: "dragPopDistance",
+        label: "なぞり判定の距離",
+        min: 0,
+        max: 200,
+        step: 4,
+        unit: "px",
+        help: "小さくすると1タップで複数割れやすくなる",
+      },
+      { key: "rewardStreak", label: "ごほうびの連続数", min: 2, max: 20, step: 1, unit: "連続" },
+    ],
+  },
+]);
+
+/** ゲーム内から読む実体。中身だけが書き換わるので参照を保持してよい。 */
+const TUNING = bubbleTuning.values;
 
 function rgbCss(c: Rgb): string {
   return `rgb(${c.r}, ${c.g}, ${c.b})`;
@@ -167,6 +254,25 @@ export class BubblePopGame extends GameView {
     this.ripples.length = 0;
   }
 
+  /** 設定コンソールに出す現在値。チューニング中の目安になる。 */
+  override getDebugStats(): Record<string, string | number> {
+    const alive = this.bubbles.filter((b) => !b.popping);
+    const avgSpeed =
+      alive.length === 0
+        ? 0
+        : alive.reduce((sum, b) => sum + b.speed, 0) / alive.length;
+    // 一番遅い泡が画面を下から上まで通り抜けるのにかかる時間
+    const slowest = alive.reduce((min, b) => Math.min(min, b.speed), Infinity);
+    const crossSec =
+      alive.length === 0 || slowest === 0 ? 0 : this.screenHeight / slowest;
+    return {
+      "画面の泡": alive.length,
+      "平均速度": `${avgSpeed.toFixed(0)} px/秒`,
+      "画面を横切る時間": `${crossSec.toFixed(1)} 秒`,
+      "連続ヒット": this.streak,
+    };
+  }
+
   override pauseGame(): void {
     this.stopGameLoop();
   }
@@ -175,8 +281,7 @@ export class BubblePopGame extends GameView {
     this.startGameLoop();
   }
 
-  override onSizeChanged(width: number, height: number): void {
-    const hadNoSize = this.screenWidth === 0 || this.screenHeight === 0;
+  override onSizeChanged(width: number, height: number): void {    const hadNoSize = this.screenWidth === 0 || this.screenHeight === 0;
     super.onSizeChanged(width, height);
     // 初回にサイズが確定した時点で、まだ泡が無ければ散らす
     if (hadNoSize && this.bubbles.length === 0) {
@@ -253,6 +358,10 @@ export class BubblePopGame extends GameView {
       }
 
       // 上昇
+      // 上昇 (加速が設定されていれば、上るほど速くなる)
+      if (TUNING.riseAcceleration > 0) {
+        bubble.speed += TUNING.riseAcceleration * deltaTime;
+      }
       bubble.y -= bubble.speed * deltaTime;
       // 横揺れ
       bubble.wobblePhase += bubble.wobbleSpeed * deltaTime;
@@ -482,7 +591,7 @@ export class BubblePopGame extends GameView {
       highlightColor,
       speed: this.dpToPx(randomRange(TUNING.speedMin, TUNING.speedMax)),
       wobbleSpeed: randomFloat() * 3 + 1,
-      wobbleAmount: this.dpToPx(randomFloat() * 15 + 5),
+      wobbleAmount: this.dpToPx(randomFloat() * TUNING.wobbleAmount + 5),
       wobblePhase: randomFloat() * Math.PI * 2,
       popping: false,
       popProgress: 0,

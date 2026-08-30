@@ -186,3 +186,166 @@ body {
   font-size: 28px;
   font-weight: 700;
 }
+
+/* ─── 設定コンソール (チューニング用) ───────────── */
+
+.fab-small {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+  opacity: 0.55;
+}
+
+/* 長押し中であることを見せる */
+.fab-small.is-holding {
+  opacity: 1;
+  transform: scale(1.12);
+  transition: transform 0.7s ease-out;
+  background: #ffe08a;
+}
+
+.tuning-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  height: min(720px, 100%);
+  padding: 16px;
+}
+
+.tuning-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tuning-topbar .sheet-title {
+  margin: 0;
+  font-size: 18px;
+  text-align: left;
+}
+
+.tuning-close {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: none;
+  border-radius: 50%;
+  background: #e3e8ee;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.tuning-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f1f6fb;
+}
+
+.stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.stat-label {
+  color: #5a6672;
+}
+
+.stat-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tuning-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.tuning-game-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.tuning-group {
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.tuning-group-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #5a6672;
+}
+
+.tuning-row {
+  margin-bottom: 14px;
+}
+
+.tuning-row:last-child {
+  margin-bottom: 0;
+}
+
+.tuning-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.tuning-label {
+  font-size: 13px;
+}
+
+.tuning-value {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #5a6672;
+}
+
+.tuning-value.is-modified {
+  color: #d9480f;
+}
+
+.tuning-slider {
+  width: 100%;
+  height: 28px;
+  touch-action: pan-x;
+  accent-color: #4d96ff;
+}
+
+.tuning-help {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #8a95a1;
+}
+
+.tuning-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tuning-action {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: 12px;
+  background: #e3e8ee;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+}

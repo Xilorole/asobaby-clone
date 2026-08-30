@@ -72,6 +72,11 @@ export abstract class GameView {
   /** ポインタ解放。 */
   onPointerUp(_x: number, _y: number, _pointerId: number): void {}
 
+  /** 設定コンソールに表示する現在値 (チューニング用)。 */
+  getDebugStats(): Record<string, string | number> {
+    return {};
+  }
+
   // ─── ゲームループ ─────────────────────────────
 
   /** ゲームループを開始する */

@@ -19,9 +19,25 @@
       <canvas id="game-canvas"></canvas>
 
       <div id="fab-bar">
+        <button id="btn-tune" class="fab fab-small" type="button" aria-label="設定コンソール (長押し)">⚙</button>
         <button id="btn-sound" class="fab" type="button" aria-label="音を消す">🔊</button>
         <button id="btn-random" class="fab" type="button" aria-label="ランダムに切り替え">🔀</button>
         <button id="btn-select" class="fab" type="button" aria-label="ゲームを選ぶ">📋</button>
+      </div>
+
+      <div id="tuning-console" class="overlay" hidden>
+        <div class="sheet tuning-sheet">
+          <div class="tuning-topbar">
+            <h1 class="sheet-title">設定コンソール</h1>
+            <button id="btn-close-tuning" class="tuning-close" type="button" aria-label="閉じる">✕</button>
+          </div>
+          <div id="tuning-stats" class="tuning-stats"></div>
+          <div id="tuning-body" class="tuning-scroll"></div>
+          <div class="tuning-actions">
+            <button id="btn-copy-tuning" class="tuning-action" type="button">値をコピー</button>
+            <button id="btn-reset-tuning" class="tuning-action" type="button">既定値に戻す</button>
+          </div>
+        </div>
       </div>
 
       <div id="game-selection" class="overlay" hidden>
