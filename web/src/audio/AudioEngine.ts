@@ -181,15 +181,22 @@ class AudioEngine {
    */
   arpeggio(
     semitones: readonly number[],
-    options: { root?: number; step?: number; type?: OscillatorType; volume?: number } = {},
+    options: {
+      root?: number;
+      step?: number;
+      type?: OscillatorType;
+      volume?: number;
+      delay?: number;
+    } = {},
   ): void {
     const root = options.root ?? 523.25;
     const step = options.step ?? 0.07;
+    const delay = options.delay ?? 0;
     semitones.forEach((st, i) => {
       this.tone(root * semitone(st), 0.25, {
         type: options.type ?? "triangle",
         volume: options.volume ?? 0.45,
-        delay: i * step,
+        delay: delay + i * step,
       });
     });
   }
@@ -198,10 +205,14 @@ class AudioEngine {
    * ノイズの破裂音。花火の「ドン」や打撃音に使う。
    * オシレーターでは作れない質感なのでバッファを合成する。
    */
-  burst(duration = 0.4, options: { volume?: number; cutoff?: number } = {}): void {
+  burst(
+    duration = 0.4,
+    options: { volume?: number; cutoff?: number; delay?: number } = {},
+  ): void {
     if (!this.ready) return;
     const ctx = this.ctx!;
-    const now = ctx.currentTime;
+    // 音が遅れて届く表現 (花火の「光ってから音」) に使う
+    const now = ctx.currentTime + (options.delay ?? 0);
 
     const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
     const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);

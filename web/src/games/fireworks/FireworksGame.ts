@@ -8,43 +8,61 @@ interface Rgb {
   b: number;
 }
 
-/** 花火の型。開き方が変わる。 */
-type Shell = "peony" | "willow";
+/** 玉の型。星の仕込み方が違う。 */
+type Shell = "peony" | "willow" | "crackle";
 
-/** 打ち上げ中のロケット。真上にだけ飛び、減速して頂点で開く。 */
+/**
+ * 打ち上げ中の玉。
+ *
+ * 実際の花火は打揚薬が筒の中で燃え尽きるので、飛び出したあとは**無動力の弾道飛行**。
+ * だから重力だけで減速し、頂点で速度 0 になる。
+ * 上がっている間に見える光は玉そのものではなく、点火された導火 (時限信管) の火。
+ */
 interface Rocket {
   x: number;
   y: number;
-  /** px/秒。負が上向き。重力で 0 に近づき、0 になった瞬間が頂点 = 開く時 */
+  /** px/秒。負が上向き */
   vy: number;
+  /** 風で流される横方向の速度 */
+  vx: number;
   color: Rgb;
   shell: Shell;
-  /** この打ち上げ固有の減速度 (px/秒²) */
-  gravity: number;
   /** 尾を引く間隔の残り時間 */
   trailTimer: number;
+  /** 導火が燃えている残り時間。0 になると火が消え、暗いまま頂点まで惰性で上がる */
+  fuse: number;
 }
 
-/** 開いたあとの光の粒。線分として描くので前フレームの位置を持つ。 */
+/**
+ * 星 (光の粒)。
+ *
+ * 3 次元で持つ。実際の玉は球状に星を詰めてあるので、球面に一様分布させて
+ * それを平面へ落とす。手前と奥へ飛んだ星は画面上ではあまり動かないため、
+ * 自然に**外周が詰まって濃いリング**になる (フォアショートニング)。
+ */
 interface Spark {
   x: number;
   y: number;
+  z: number;
   px: number;
   py: number;
   vx: number;
   vy: number;
+  vz: number;
   color: Rgb;
+  /** 燃え尽きたあとの色 (変化星)。null なら色は変わらない */
+  color2: Rgb | null;
+  /** 色が変わる残り寿命の割合 */
+  shiftAt: number;
   /** 残り寿命 (秒) */
   life: number;
   maxLife: number;
   radius: number;
-  /** 空気抵抗の係数 (1秒あたりに失う割合) */
-  drag: number;
-  /** 消え際にちかちかする粒か */
+  /** 消え際にちかちかする星か */
   twinkles: boolean;
 }
 
-/** ロケットの尾 */
+/** 導火の火の粉 */
 interface TrailParticle {
   x: number;
   y: number;
@@ -63,6 +81,16 @@ interface Flash {
   life: number;
   maxLife: number;
   color: Rgb;
+}
+
+/** 破裂したあとに残る煙 */
+interface Smoke {
+  x: number;
+  y: number;
+  radius: number;
+  growth: number;
+  life: number;
+  maxLife: number;
 }
 
 /** 背景の星 */
@@ -89,43 +117,46 @@ const FIREWORK_COLORS: readonly Rgb[] = [
 ];
 
 /**
- * 2歳児向けのチューニング。
+ * 花火の物理と、2歳児向けのチューニング。
  *
- * 移植当初は Android 版のまま「画面下のランダムな位置から、タップ地点へ
- * 斜めに等速で飛び、着いた瞬間に破裂する」だったが、これには 3 つの問題があった。
+ * ## 現実の花火に合わせた点
  *
- *   1. **1タップで 12 発上がった** — `onPointerMove` が来るたびに打ち上げていたため。
- *      指はぴたりと止まらないので、0.18 秒触っただけで 12 イベント = 12 発。
- *      押しっぱなしなら 1 秒で 61 発。因果が見えず、画面も飽和する
- *   2. **横から上がる** — 出発点がタップ位置と無関係なランダムだったので、
- *      端をタップすると 72px 横に流れながら斜め 16〜27° で上がる。
- *      「自分が押した場所から上がった」感じがしない
- *   3. **花火に見えない** — 等速で飛んで即破裂するので「上がって、ためて、開く」が無い。
- *      粒が一斉に同じ速さで消えるため、開いたというより弾けて終わる
+ * | 現実 | 実装 |
+ * |---|---|
+ * | 打揚薬は筒の中で燃え尽きる。飛び出した玉は無動力 | 打ち上げ後は `riseGravity` 一定の弾道。玉ごとに重力を変えない |
+ * | 上昇中に見える火は導火 (時限信管) で、**頂点の手前で燃え尽きる** | `fuseDarkTime` の間は尾も玉も描かない。暗いまま惰性で上がって開く |
+ * | 玉は球。星は球面に詰まっている | 星を単位球面へ一様分布させ、平面へ投影する。奥行きで大きさと明るさが変わる |
+ * | 空気抵抗は速度の 2 乗。星は急減速して開ききり、あとは終端速度で落ちる | `dv/dt = -k·|v|·v`。終端速度は `√(g/k)` に自然に落ち着く |
+ * | 星は燃えている間ほぼ一定の明るさで、燃え尽きると消える | 寿命の大半は明るいまま。最後だけ落ちる |
+ * | 変化星は途中で色が変わる | `color2` と `shiftAt` |
+ * | 破裂点に煙が残り、風で流れる | `Smoke` と `wind` |
+ * | 光は一瞬で届くが、音は 340m/秒 | 開いた高さから遅延を計算して鳴らす |
  *
- * そこで次のように作り直した。
+ * ## 2歳児向けにあえて現実から外した点
  *
- *   - **1タップ = 1発**。押しっぱなしは `holdInterval` ごと、なぞりは
- *     `dragDistance` 動くごとに追加。指の震えでは増えない
- *   - **タップした列から真上へ**。出発点の x はタップ位置そのもの
- *   - **減速して頂点で開く**。`riseTime` 秒かけて上がりきり、速度が 0 になった
- *     ところで開く。上ほどゆっくりになるので「ため」ができる
- *   - **開いたあとを作り込む**。閃光、線分で描く粒、ばらばらの寿命、消え際のちかちか
- *
- * 値は設定コンソール (右上の歯車) から実機で変更でき、localStorage に残る。
+ * - **上がるのが速い**。本物の尺玉は 4〜5 秒かけて上がるが、幼児は 1 秒待たされると
+ *   タップと結果を結び付けられない。0.4〜0.6 秒に圧縮している
+ * - **1タップ = 1発**。指の震えで増えない (`holdInterval` / `dragDistance`)
+ * - **音が小さめで短い**。本物の迫力は幼児には怖い
  */
 const DEFAULTS = {
   autoLaunchInterval: 1.6,
-  riseTime: 0.42,
+  riseGravity: 4300,
+  fuseDarkTime: 0.13,
   holdInterval: 0.5,
   dragDistance: 72,
   maxRockets: 6,
-  sparkCountMin: 46,
-  sparkCountMax: 78,
-  sparkSpeedMin: 190,
-  sparkSpeedMax: 300,
+  sparkCountMin: 70,
+  sparkCountMax: 120,
+  sparkSpeedMin: 260,
+  sparkSpeedMax: 380,
+  airDrag: 0.026,
   gravity: 150,
-  willowChance: 0.35,
+  wind: 14,
+  willowChance: 0.28,
+  crackleChance: 0.16,
+  colorShiftChance: 0.3,
+  soundDistance: 300,
   starDensity: 30,
 };
 
@@ -136,13 +167,22 @@ export const fireworksTuning = new TuningStore<FireworksTuning>("fireworks", DEF
     title: "打ち上げ",
     fields: [
       {
-        key: "riseTime",
-        label: "上がってから開くまで",
-        min: 0.15,
-        max: 1.2,
+        key: "riseGravity",
+        label: "上昇の減速",
+        min: 1500,
+        max: 9000,
+        step: 100,
+        unit: "px/秒²",
+        help: "本物と同じく玉は無動力。大きいほど早く上がりきる (高い花火ほど時間がかかる)",
+      },
+      {
+        key: "fuseDarkTime",
+        label: "導火が消えている時間",
+        min: 0,
+        max: 0.4,
         step: 0.01,
         unit: "秒",
-        help: "タップから花が咲くまでの時間。高さによらず一定になる",
+        help: "本物は頂点の手前で導火が燃え尽き、玉が一瞬消えてから開く。0 にすると光ったまま開く",
       },
       {
         key: "holdInterval",
@@ -183,12 +223,21 @@ export const fireworksTuning = new TuningStore<FireworksTuning>("fireworks", DEF
     ],
   },
   {
-    title: "花火の開き方",
+    title: "玉の開き方",
     fields: [
-      { key: "sparkCountMin", label: "光の数 (最小)", min: 10, max: 200, step: 2, unit: "粒" },
-      { key: "sparkCountMax", label: "光の数 (最大)", min: 10, max: 250, step: 2, unit: "粒" },
-      { key: "sparkSpeedMin", label: "広がる速さ (最小)", min: 30, max: 500, step: 10, unit: "px/秒" },
-      { key: "sparkSpeedMax", label: "広がる速さ (最大)", min: 30, max: 600, step: 10, unit: "px/秒" },
+      { key: "sparkCountMin", label: "星の数 (最小)", min: 10, max: 220, step: 2, unit: "粒" },
+      { key: "sparkCountMax", label: "星の数 (最大)", min: 10, max: 300, step: 2, unit: "粒" },
+      { key: "sparkSpeedMin", label: "開く速さ (最小)", min: 30, max: 600, step: 10, unit: "px/秒" },
+      { key: "sparkSpeedMax", label: "開く速さ (最大)", min: 30, max: 800, step: 10, unit: "px/秒" },
+      {
+        key: "airDrag",
+        label: "空気抵抗",
+        min: 0.002,
+        max: 0.09,
+        step: 0.002,
+        unit: "/dp",
+        help: "速度の2乗に比例する。大きいほど小さく開いてすぐ止まる",
+      },
       {
         key: "gravity",
         label: "落ちる強さ",
@@ -196,15 +245,59 @@ export const fireworksTuning = new TuningStore<FireworksTuning>("fireworks", DEF
         max: 600,
         step: 10,
         unit: "px/秒²",
-        help: "大きいほど光がすぐ下に垂れる",
+        help: "空気抵抗と釣り合ったところが終端速度になる",
       },
+      {
+        key: "wind",
+        label: "風",
+        min: -80,
+        max: 80,
+        step: 2,
+        unit: "px/秒",
+        help: "星と煙が横に流される。0 で無風",
+      },
+    ],
+  },
+  {
+    title: "玉の種類",
+    fields: [
       {
         key: "willowChance",
         label: "しだれ柳の割合",
         min: 0,
         max: 1,
         step: 0.05,
-        help: "0 なら全部まん丸 (牡丹)、1 なら全部しだれる。混ざると見飽きない",
+        help: "長く垂れ下がる玉。0 なら出ない",
+      },
+      {
+        key: "crackleChance",
+        label: "らいめい (パチパチ) の割合",
+        min: 0,
+        max: 1,
+        step: 0.05,
+        help: "細かくちかちか爆ぜる玉",
+      },
+      {
+        key: "colorShiftChance",
+        label: "変化星の割合",
+        min: 0,
+        max: 1,
+        step: 0.05,
+        help: "途中で色が変わる星。本物の「芯入り」や「変化菊」にあたる",
+      },
+    ],
+  },
+  {
+    title: "音",
+    fields: [
+      {
+        key: "soundDistance",
+        label: "花火までの距離",
+        min: 0,
+        max: 900,
+        step: 20,
+        unit: "m",
+        help: "光ってから音が届くまでの遅れになる (音速 340m/秒)。0 にすると同時に鳴る",
       },
     ],
   },
@@ -226,6 +319,9 @@ export const fireworksTuning = new TuningStore<FireworksTuning>("fireworks", DEF
 
 /** ゲーム内から読む実体。中身だけが書き換わるので参照を保持してよい。 */
 const TUNING = fireworksTuning.values;
+
+/** 音速 (m/秒)。光ってから音が届くまでの遅れに使う。 */
+const SPEED_OF_SOUND = 340;
 
 function rgbCss(c: Rgb, alpha = 1): string {
   return `rgba(${c.r}, ${c.g}, ${c.b}, ${Math.min(Math.max(alpha, 0), 1)})`;
@@ -260,21 +356,22 @@ interface Finger {
 
 /**
  * 花火ゲーム。
- * タップした列から花火がまっすぐ打ち上がり、頂点で開く。
- * 一定時間タップがないと自動で花火を打ち上げる。
+ * タップした列から玉がまっすぐ打ち上がり、導火が消えたあと頂点で開く。
+ * 一定時間タップがないと自動で打ち上げる。
  *
- * Android 版 `FireworksGameView.kt` の移植 + 2歳児向けの作り直し。
+ * Android 版 `FireworksGameView.kt` の移植 + 実際の花火の物理。
  */
 export class FireworksGame extends GameView {
   private readonly rockets: Rocket[] = [];
   private readonly sparks: Spark[] = [];
   private readonly trails: TrailParticle[] = [];
   private readonly flashes: Flash[] = [];
+  private readonly smoke: Smoke[] = [];
   private readonly stars: Star[] = [];
   private readonly fingers = new Map<number, Finger>();
 
   private autoLaunchTimer = 0;
-  /** 同じフレームに複数開くとき、音が濁らないよう間引くための残り時間 */
+  /** 同じ瞬間に複数開くとき、音が濁らないよう間引くための残り時間 */
   private soundCooldown = 0;
 
   constructor(ctx: CanvasRenderingContext2D) {
@@ -314,15 +411,18 @@ export class FireworksGame extends GameView {
     this.sparks.length = 0;
     this.trails.length = 0;
     this.flashes.length = 0;
+    this.smoke.length = 0;
     this.fingers.clear();
   }
 
   override getDebugStats(): Record<string, string | number> {
+    const dark = this.rockets.filter((r) => r.fuse <= 0).length;
     return {
       "打ち上げ中": this.rockets.length,
-      "光の粒": this.sparks.length,
+      "導火が消えた玉": dark,
+      "星": this.sparks.length,
+      "煙": this.smoke.length,
       "触れている指": this.fingers.size,
-      "星": this.stars.length,
     };
   }
 
@@ -401,28 +501,36 @@ export class FireworksGame extends GameView {
     this.updateSparks(deltaTime);
     this.updateTrails(deltaTime);
     this.updateFlashes(deltaTime);
+    this.updateSmoke(deltaTime);
   }
 
   private updateRockets(deltaTime: number): void {
+    const gravity = TUNING.riseGravity;
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const rocket = this.rockets[i]!;
 
+      // 無動力の弾道。重力だけで減速する。
+      rocket.x += rocket.vx * deltaTime;
       rocket.y += rocket.vy * deltaTime;
-      rocket.vy += rocket.gravity * deltaTime;
+      rocket.vy += gravity * deltaTime;
 
-      // 尾は一定の「時間」ごとに置く。上ほど遅くなるので、
-      // 頂点付近で粒が詰まり、自然に「ためて開く」ように見える。
-      rocket.trailTimer -= deltaTime;
-      if (rocket.trailTimer <= 0) {
-        rocket.trailTimer = 0.012;
-        this.trails.push({
-          x: rocket.x + randomRange(-1, 1),
-          y: rocket.y,
-          color: rocket.color,
-          life: 0.32,
-          maxLife: 0.32,
-          radius: this.dpToPx(randomRange(1.6, 2.8)),
-        });
+      rocket.fuse -= deltaTime;
+
+      // 導火が燃えているあいだだけ火の粉を落とす。
+      // 燃え尽きたら玉は暗くなり、見えないまま惰性で頂点まで上がる。
+      if (rocket.fuse > 0) {
+        rocket.trailTimer -= deltaTime;
+        if (rocket.trailTimer <= 0) {
+          rocket.trailTimer = 0.012;
+          this.trails.push({
+            x: rocket.x + randomRange(-1, 1),
+            y: rocket.y,
+            color: rocket.color,
+            life: 0.3,
+            maxLife: 0.3,
+            radius: this.dpToPx(randomRange(1.6, 2.8)),
+          });
+        }
       }
 
       // 速度が上向きでなくなった = 頂点。ここで開く。
@@ -434,16 +542,33 @@ export class FireworksGame extends GameView {
   }
 
   private updateSparks(deltaTime: number): void {
+    const drag = TUNING.airDrag;
+    const gravity = TUNING.gravity;
+    const wind = TUNING.wind;
     for (let i = this.sparks.length - 1; i >= 0; i--) {
       const s = this.sparks[i]!;
       s.px = s.x;
       s.py = s.y;
+
       s.x += s.vx * deltaTime;
       s.y += s.vy * deltaTime;
-      s.vy += TUNING.gravity * deltaTime;
-      const keep = Math.max(0, 1 - s.drag * deltaTime);
-      s.vx *= keep;
-      s.vy *= keep;
+      s.z += s.vz * deltaTime;
+
+      // 空気抵抗は速度の2乗に比例する (この大きさ・速さの粒ではこちらが正しい)。
+      // 開いた直後に強く効いて急減速し、遅くなるとほとんど効かなくなるので、
+      // 「ぱっと開いて、ふわりと落ちる」という本物の挙動になる。
+      const speed = Math.hypot(s.vx, s.vy, s.vz);
+      if (speed > 0) {
+        const decel = drag * speed * deltaTime;
+        const keep = Math.max(0, 1 - decel);
+        s.vx *= keep;
+        s.vy *= keep;
+        s.vz *= keep;
+      }
+      s.vy += gravity * deltaTime;
+      // 風は星を押し流す。抵抗があるので相対速度に効かせる。
+      s.vx += (wind - s.vx) * Math.min(1, drag * 40 * deltaTime);
+
       s.life -= deltaTime;
       if (s.life <= 0) {
         this.sparks.splice(i, 1);
@@ -470,6 +595,18 @@ export class FireworksGame extends GameView {
     }
   }
 
+  private updateSmoke(deltaTime: number): void {
+    for (let i = this.smoke.length - 1; i >= 0; i--) {
+      const s = this.smoke[i]!;
+      s.life -= deltaTime;
+      s.radius += s.growth * deltaTime;
+      s.x += TUNING.wind * deltaTime;
+      // 熱で少しだけ上に昇る
+      s.y -= this.dpToPx(6) * deltaTime;
+      if (s.life <= 0) this.smoke.splice(i, 1);
+    }
+  }
+
   // ─── 描画 ──────────────────────────────────────
 
   protected override onDraw(): void {
@@ -486,10 +623,27 @@ export class FireworksGame extends GameView {
       ctx.fill();
     }
 
+    // 煙は光り物ではないので、加算合成に入る前に普通に重ねる。
+    // 夜空より少しだけ明るい灰色で、後ろの星を隠す。
+    for (const s of this.smoke) {
+      const k = s.life / s.maxLife;
+      // ふわっと出て、ゆっくり消える
+      const alpha = Math.min(k * 1.6, (1 - k) * 6, 1) * 0.16;
+      if (alpha <= 0.002) continue;
+      const gradient = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, Math.max(s.radius, 0.01));
+      gradient.addColorStop(0, `rgba(150, 150, 175, ${alpha})`);
+      gradient.addColorStop(1, "rgba(150, 150, 175, 0)");
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, Math.max(s.radius, 0), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // 光り物は加算合成にする。重なったところが白く輝き、火薬らしくなる。
     ctx.globalCompositeOperation = "lighter";
 
-    // 閃光 (開いた瞬間の「ドン」)
+    // 閃光 (割薬が光る一瞬)
     for (const f of this.flashes) {
       const t = f.life / f.maxLife;
       const gradient = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, Math.max(f.radius, 0.01));
@@ -503,7 +657,7 @@ export class FireworksGame extends GameView {
       ctx.fill();
     }
 
-    // ロケットの尾
+    // 導火の火の粉
     for (const t of this.trails) {
       const k = t.life / t.maxLife;
       ctx.globalAlpha = Math.min(Math.max(k * 0.7, 0), 1);
@@ -513,10 +667,11 @@ export class FireworksGame extends GameView {
       ctx.fill();
     }
 
-    // ロケット本体 (白い芯 + 色のにじみ)
+    // 玉本体。導火が燃えているあいだだけ見える。
     ctx.globalAlpha = 1;
     const rocketR = this.dpToPx(3);
     for (const r of this.rockets) {
+      if (r.fuse <= 0) continue; // 火が消えた玉は真っ暗で見えない
       ctx.fillStyle = rgbCss(r.color, 0.8);
       ctx.beginPath();
       ctx.arc(r.x, r.y, rocketR * 1.8, 0, Math.PI * 2);
@@ -527,19 +682,24 @@ export class FireworksGame extends GameView {
       ctx.fill();
     }
 
-    // 光の粒。点ではなく「前の位置からの線分」で描く。
+    // 星。点ではなく「前の位置からの線分」で描く。
     // 動きの向きに尾を引くので、丸い点を並べるより花火に見える。
     ctx.lineCap = "round";
     for (const s of this.sparks) {
       const k = s.life / s.maxLife;
-      let alpha = k < 0.35 ? k / 0.35 : 1;
-      // 消え際のちかちか (線香花火のぱちぱち)
-      if (s.twinkles && k < 0.55) {
-        alpha *= randomFloat() < 0.5 ? 0.25 : 1;
+
+      // 本物の星は燃えているあいだほぼ一定の明るさで、燃え尽きるときに消える。
+      // 線形にフェードさせると「だんだん暗くなる点」に見えてしまう。
+      let alpha = k < 0.28 ? (k / 0.28) ** 1.6 : 1;
+      if (s.twinkles && k < 0.6) {
+        alpha *= randomFloat() < 0.45 ? 0.2 : 1;
       }
-      ctx.globalAlpha = Math.min(Math.max(alpha, 0), 1);
-      ctx.strokeStyle = rgbCss(s.color);
-      ctx.lineWidth = Math.max(s.radius * 2 * (0.4 + k * 0.6), 0.5);
+
+      // 奥行き。手前 (z>0) は大きく明るく、奥は小さく暗い。
+      const depth = 1 + s.z / this.dpToPx(900);
+      ctx.globalAlpha = Math.min(Math.max(alpha * Math.min(depth, 1.3), 0), 1);
+      ctx.strokeStyle = rgbCss(k > s.shiftAt || !s.color2 ? s.color : s.color2);
+      ctx.lineWidth = Math.max(s.radius * 2 * depth * (0.45 + k * 0.55), 0.4);
       ctx.beginPath();
       ctx.moveTo(s.px, s.py);
       ctx.lineTo(s.x, s.y);
@@ -592,16 +752,19 @@ export class FireworksGame extends GameView {
   }
 
   private pickShell(): Shell {
-    return randomFloat() < TUNING.willowChance ? "willow" : "peony";
+    const r = randomFloat();
+    if (r < TUNING.willowChance) return "willow";
+    if (r < TUNING.willowChance + TUNING.crackleChance) return "crackle";
+    return "peony";
   }
 
   /**
    * タップした列から、まっすぐ真上へ打ち上げる。
    *
-   * 速度は「`riseTime` 秒で上がりきって、ちょうど速度 0 になる」ように決める。
-   * 高さ h・時間 T なら初速 `2h/T`、減速度 `2h/T²`。
-   * どこをタップしても**タップから開くまでが必ず同じ時間**になるので、
-   * 幼児がタップと結果を結び付けやすい。
+   * 打揚薬は筒の中で燃え尽きるので、飛び出したあとは無動力。
+   * 高さ h に届かせるための初速は `√(2·g·h)`、上がりきる時間は `√(2h/g)`。
+   * 重力 `g` は全弾で共通なので、**高い花火ほど上がるのに時間がかかる**という
+   * 本物の関係がそのまま出る。
    */
   private launchRocket(targetX: number, targetY: number): void {
     if (this.rockets.length >= TUNING.maxRockets) return;
@@ -611,84 +774,146 @@ export class FireworksGame extends GameView {
     const highest = this.screenHeight * 0.08;
     const lowest = this.screenHeight * 0.66;
     const burstY = Math.min(Math.max(targetY, highest), lowest);
-    const rise = startY - burstY;
+    const rise = Math.max(startY - burstY, 1);
 
-    const t = Math.max(TUNING.riseTime, 0.05);
-    const gravity = (2 * rise) / (t * t);
-    const v0 = (2 * rise) / t;
+    const gravity = Math.max(TUNING.riseGravity, 100);
+    const v0 = Math.sqrt(2 * gravity * rise);
+    const riseTime = v0 / gravity;
+
+    // 導火は頂点の手前で燃え尽きる。残りは暗いまま惰性で上がる。
+    const dark = Math.min(TUNING.fuseDarkTime, riseTime * 0.6);
 
     this.rockets.push({
       // 出発点はタップした x そのもの。斜めに飛ばない。
       x: Math.min(Math.max(targetX, this.dpToPx(6)), this.screenWidth - this.dpToPx(6)),
       y: startY,
       vy: -v0,
+      // 上がっている間も風に流される
+      vx: TUNING.wind * 0.35,
       color: randomColor(),
       shell: this.pickShell(),
-      gravity,
       trailTimer: 0,
+      fuse: riseTime - dark,
     });
 
-    // 打ち上げの「ヒュルル」。上がっていく間ずっと鳴るので、開くまでの間が持つ。
-    audio.tone(200, t * 0.95, { type: "sawtooth", volume: 0.1, endFreq: 900 });
+    // 打ち上げの「ヒュルル」。導火が燃えているあいだだけ鳴らし、
+    // 火が消えると音も止む。静かになった直後に開くので「間」ができる。
+    audio.tone(200, Math.max(riseTime - dark, 0.05), {
+      type: "sawtooth",
+      volume: 0.1,
+      endFreq: 900,
+    });
   }
 
-  /** 頂点で開く。閃光 + 粒。 */
+  /**
+   * 頂点で開く。閃光 + 星 + 煙。
+   *
+   * 星は単位球面へ一様に置いてから平面へ投影する。手前と奥へ飛んだ星は
+   * 画面上の見かけの速度が小さくなるため、外周だけが濃く見える。
+   * これが本物の「菊」の輪郭を作っている。
+   */
   private burst(x: number, y: number, color: Rgb, shell: Shell, withSound: boolean): void {
     const willow = shell === "willow";
+    const crackle = shell === "crackle";
     const sparkCount = randomInt(TUNING.sparkCountMin, TUNING.sparkCountMax + 1);
     const secondary = randomColor();
-    const baseRadius = this.dpToPx(randomFloat() * 1.2 + 1.6);
+    const baseRadius = this.dpToPx(randomFloat() * 1.0 + (crackle ? 1.0 : 1.5));
 
     this.flashes.push({
       x,
       y,
       radius: 0,
       maxRadius: this.dpToPx(willow ? 54 : 44),
-      life: 0.22,
-      maxLife: 0.22,
+      life: 0.2,
+      maxLife: 0.2,
       color,
     });
 
+    // 割薬の煙。開いた場所に残って風で流れる。
+    const smokePuffs = crackle ? 2 : 4;
+    for (let i = 0; i < smokePuffs; i++) {
+      this.smoke.push({
+        x: x + randomRange(-20, 20),
+        y: y + randomRange(-20, 20),
+        radius: this.dpToPx(randomRange(16, 26)),
+        growth: this.dpToPx(randomRange(20, 34)),
+        life: randomRange(1.6, 2.6),
+        maxLife: 2.6,
+      });
+    }
+
+    // 玉全体の開く速さ。1発の中では星の速度がほぼそろっているのが本物。
+    const shellSpeed = randomRange(TUNING.sparkSpeedMin, TUNING.sparkSpeedMax);
+
     for (let i = 0; i < sparkCount; i++) {
-      // 等間隔の角度に少しだけ揺らぎを足す。完全な等間隔は人工物に見え、
-      // 完全なランダムは偏って穴が空くので、その中間にする。
-      const angle = ((i + randomRange(-0.35, 0.35)) / sparkCount) * Math.PI * 2;
-      // 球殻を平面に落とした見え方にする。外周が濃く、中心が薄くなる。
-      const shellSpeed = randomRange(TUNING.sparkSpeedMin, TUNING.sparkSpeedMax);
-      const speed = this.dpToPx(shellSpeed * (0.55 + 0.45 * Math.sqrt(randomFloat())));
+      // 単位球面上の一様分布。z を一様に取ってから緯度の半径を決めるのが正しい
+      // (角度を一様に取ると極に偏る)。
+      const uz = 1 - 2 * randomFloat();
+      const ring = Math.sqrt(Math.max(0, 1 - uz * uz));
+      const theta = randomFloat() * Math.PI * 2;
+
+      // 星の詰め方のばらつき。本物も完全に均一ではない。
+      const speed = this.dpToPx(shellSpeed * randomRange(0.88, 1.06));
 
       const life = willow
-        ? randomRange(1.5, 2.4) // しだれ柳は長く垂れる
-        : randomRange(0.75, 1.35);
+        ? randomRange(1.7, 2.6) // しだれ柳は長く垂れる
+        : crackle
+          ? randomRange(0.5, 0.9)
+          : randomRange(0.95, 1.5);
 
       this.sparks.push({
         x,
         y,
+        z: 0,
         px: x,
         py: y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed * (willow ? 0.75 : 1),
-        color: randomFloat() < 0.25 ? secondary : color,
+        vx: Math.cos(theta) * ring * speed,
+        // 柳は縦に潰れた形に開き、垂れ下がりが目立つ
+        vy: Math.sin(theta) * ring * speed * (willow ? 0.7 : 1),
+        vz: uz * speed,
+        color,
+        color2: randomFloat() < TUNING.colorShiftChance ? secondary : null,
+        shiftAt: randomRange(0.35, 0.6),
         life,
         maxLife: life,
-        radius: baseRadius * randomRange(0.7, 1.3),
-        // 柳は空気抵抗を強くして早めに垂れ下がらせる
-        drag: willow ? 1.6 : 0.7,
-        twinkles: randomFloat() < 0.3,
+        radius: baseRadius * randomRange(0.75, 1.25),
+        twinkles: crackle || randomFloat() < 0.25,
       });
     }
 
     if (withSound && this.soundCooldown <= 0) {
       this.soundCooldown = 0.07;
+
+      // 光は一瞬で届くが、音は 340m/秒。高いところで開いた花火ほど遅れて聞こえる。
+      // 画面の高さを `soundDistance` メートルと見なして距離を出す。
+      const metersPerPx = TUNING.soundDistance / Math.max(this.screenHeight, 1);
+      const dx = (x - this.screenWidth / 2) * metersPerPx;
+      const dy = (this.screenHeight - y) * metersPerPx;
+      const delay = Math.hypot(dx, dy) / SPEED_OF_SOUND;
+
       // 腹に響く「ドン」+ 破裂のノイズ + 上に駆け上がるキラキラ
-      audio.tone(64, 0.4, { type: "sine", volume: 0.5, endFreq: 34 });
-      audio.burst(willow ? 0.7 : 0.45, { volume: 0.34, cutoff: willow ? 1500 : 2400 });
+      audio.tone(64, 0.4, { type: "sine", volume: 0.5, endFreq: 34, delay });
+      audio.burst(willow ? 0.7 : 0.45, {
+        volume: 0.34,
+        cutoff: willow ? 1500 : 2400,
+        delay,
+      });
       audio.arpeggio([0, 4, 7, 12], {
         root: 523.25,
         step: 0.05,
         type: "triangle",
         volume: 0.26,
+        delay,
       });
+      // 遠い花火ほど、山や建物に反射した低いうなりが遅れて返る
+      if (delay > 0.12) {
+        audio.tone(52, 0.55, {
+          type: "sine",
+          volume: 0.16,
+          endFreq: 30,
+          delay: delay + 0.16,
+        });
+      }
     }
   }
 }
