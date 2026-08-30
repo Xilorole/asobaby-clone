@@ -71,16 +71,17 @@ const BUBBLE_COLORS: readonly Rgb[] = [
  *   - 常に一定数を保つ (触るものが無い瞬間を作らない)
  *   - 当たり判定を広く、かつ「一番近い泡」を拾う (空振りさせない)
  *   - どこを触っても必ず音と絵が返る (無反応を作らない)
+ *   - 1タップで割れるのは1個だけ (押した数と割れた数を一致させる)
  */
 const TUNING = {
   /** 画面に保つ泡の最低数 */
-  minBubbles: 9,
+  minBubbles: 14,
   /** 泡の上限 (詰め込みすぎない) */
-  maxBubbles: 16,
+  maxBubbles: 24,
   /** 補充の間隔 (秒)。元は 0.4 */
-  spawnInterval: 0.22,
+  spawnInterval: 0.11,
   /** 起動時に散らす泡の数 */
-  initialBubbles: 10,
+  initialBubbles: 14,
   /** 半径 (px)。元は 20〜45 で、幼児の指には小さい */
   radiusMin: 34,
   radiusMax: 62,
@@ -91,6 +92,12 @@ const TUNING = {
   hitTolerance: 1.45,
   /** さらに、この距離 (px) 以内に泡があれば引き寄せて当たりにする */
   assistRadius: 70,
+  /**
+   * なぞって割るとき、前に割った位置からこの距離 (px) 動くまで次を割らない。
+   * これが無いと、タップ時の指のわずかな揺れ (pointermove) で
+   * 1回のタップから複数の泡が割れてしまう。
+   */
+  dragPopDistance: 48,
   /** この数だけ連続で割るとごほうび */
   rewardStreak: 5,
 } as const;
@@ -132,6 +139,8 @@ export class BubblePopGame extends GameView {
   private streak = 0;
   /** 直近のヒットからの経過秒。途切れたら streak をリセットする */
   private sinceLastPop = 0;
+  /** 押している指ごとの、最後に処理した位置 (1タップ=1個にするため) */
+  private readonly activePointers = new Map<number, { x: number; y: number }>();
 
   constructor(ctx: CanvasRenderingContext2D) {
     super(ctx);
@@ -207,11 +216,13 @@ export class BubblePopGame extends GameView {
   private updateSpawning(deltaTime: number): void {
     const alive = this.bubbles.filter((b) => !b.popping).length;
 
-    // 触るものが無い時間を作らないため、下限を割ったら間隔を待たずに補充する
+    // 触るものが無い時間を作らないため、下限を割ったら間隔を待たずに補充する。
+    // このとき画面下端の外から出すと上ってくるまで触れないので、
+    // 画面内に直接わかせる (消しきっても空白ができない)。
     if (alive < TUNING.minBubbles) {
       const deficit = TUNING.minBubbles - alive;
       for (let i = 0; i < deficit; i++) {
-        this.spawnBubble();
+        this.spawnBubble(true);
       }
     }
 
@@ -349,8 +360,12 @@ export class BubblePopGame extends GameView {
 
   // ─── タッチ ────────────────────────────────────
 
-  override onPointerDown(x: number, y: number): void {
-    const bubble = this.findTarget(x, y);
+  override onPointerDown(x: number, y: number, pointerId: number): void {
+    // 押した時点で必ず1個だけ処理する。以降 pointerup までは
+    // 一定距離動かない限り追加で割らない (1タップ = 1個)。
+    this.activePointers.set(pointerId, { x, y });
+
+    const bubble = this.findTarget(x, y, TUNING.assistRadius);
     if (bubble) {
       this.popBubble(bubble);
       return;
@@ -361,20 +376,37 @@ export class BubblePopGame extends GameView {
     this.streak = 0;
   }
 
-  /** ドラッグでもなぞって割れるようにする (指を滑らせる遊び方への対応)。 */
-  override onPointerMove(x: number, y: number): void {
-    const bubble = this.findTarget(x, y);
+  /**
+   * ドラッグでもなぞって割れるようにする (指を滑らせる遊び方への対応)。
+   *
+   * ただし、押しているだけでも pointermove は細かく発火するため、
+   * 前に処理した位置から `dragPopDistance` 以上動いたときだけ次を割る。
+   * これが無いと1回のタップで複数の泡が消える。
+   * なぞり中は補正 (assistRadius) を効かせず、実際に触れた泡だけを割る。
+   */
+  override onPointerMove(x: number, y: number, pointerId: number): void {
+    const last = this.activePointers.get(pointerId);
+    if (!last) return; // 押していない指の移動は無視する
+
+    if (Math.hypot(x - last.x, y - last.y) < TUNING.dragPopDistance) return;
+    this.activePointers.set(pointerId, { x, y });
+
+    const bubble = this.findTarget(x, y, 0);
     if (bubble) {
       this.popBubble(bubble);
     }
   }
 
+  override onPointerUp(_x: number, _y: number, pointerId: number): void {
+    this.activePointers.delete(pointerId);
+  }
+
   /**
    * タップ位置から割る泡を選ぶ。
-   * まず通常の当たり判定、外れたら `assistRadius` 内で最も近い泡を拾う。
-   * 幼児の指は狙いが不正確なので、寛容に判定する。
+   * まず通常の当たり判定、外れたら `assist` の距離内で最も近い泡を拾う。
+   * 幼児の指は狙いが不正確なので、タップ時は寛容に判定する。
    */
-  private findTarget(x: number, y: number): Bubble | null {
+  private findTarget(x: number, y: number, assist: number): Bubble | null {
     let nearest: Bubble | null = null;
     let nearestDist = Infinity;
 
@@ -393,7 +425,7 @@ export class BubblePopGame extends GameView {
       }
     }
 
-    return nearestDist <= TUNING.assistRadius ? nearest : null;
+    return assist > 0 && nearestDist <= assist ? nearest : null;
   }
 
   private popBubble(bubble: Bubble): void {
@@ -458,7 +490,16 @@ export class BubblePopGame extends GameView {
     };
   }
 
-  private spawnBubble(): void {
-    this.bubbles.push(this.createBubble());
+  /**
+   * 泡を1つ足す。
+   * `onScreen` が true のときは画面下端の外ではなく画面内にわかせる
+   * (消しきった直後に、上ってくるのを待たせないため)。
+   */
+  private spawnBubble(onScreen = false): void {
+    const bubble = this.createBubble();
+    if (onScreen) {
+      bubble.y = randomRange(this.screenHeight * 0.45, this.screenHeight * 0.95);
+    }
+    this.bubbles.push(bubble);
   }
 }

@@ -59,12 +59,14 @@ class GameHost {
   }
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
+    this.canvas.setPointerCapture(event.pointerId);
     const { x, y } = this.toLocal(event);
     this.currentGame?.onPointerDown(x, y, event.pointerId);
   };
 
   private readonly handlePointerMove = (event: PointerEvent): void => {
-    if (event.buttons === 0 && event.pointerType === "mouse") return;
+    // 押していない状態の移動は送らない (マウスのホバー、指を離した後など)
+    if (event.buttons === 0) return;
     const { x, y } = this.toLocal(event);
     this.currentGame?.onPointerMove(x, y, event.pointerId);
   };
