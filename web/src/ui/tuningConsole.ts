@@ -4,6 +4,7 @@ import { animalTuning } from "../games/animal/AnimalEmojiGame";
 import { memoryTuning } from "../games/memory/MemoryCardGame";
 import { fireworksTuning } from "../games/fireworks/FireworksGame";
 import { hiraganaTuning } from "../games/hiragana/HiraganaGame";
+import { pianoTuning } from "../games/piano/PianoGame";
 import { createIcon, setIcon, type IconName } from "./icons";
 
 /**
@@ -29,6 +30,7 @@ const STORES: { title: string; icon: IconName; store: AnyStore }[] = [
   { title: "しんけいすいじゃく", icon: "spade", store: asAny(memoryTuning) },
   { title: "はなび", icon: "sparkles", store: asAny(fireworksTuning) },
   { title: "ひらがな", icon: "languages", store: asAny(hiraganaTuning) },
+  { title: "ピアノ", icon: "piano", store: asAny(pianoTuning) },
 ];
 
 export function createTuningConsole(statsSource: StatsSource): {

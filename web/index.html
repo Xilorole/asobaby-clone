@@ -25,7 +25,11 @@
       -->
       <button id="btn-tune" class="watermark" type="button" aria-label="設定コンソール"></button>
 
-      <div id="fab-bar">
+      <!--
+        操作ボタンは canvas の上に重なる。data-reserved を付けておくと
+        ホストがゲームに位置を伝え、格子を組むゲームがその下を避ける。
+      -->
+      <div id="fab-bar" data-reserved>
         <button id="btn-sound" class="fab" type="button" aria-label="音を消す"></button>
         <button id="btn-random" class="fab" type="button" aria-label="ランダムに切り替え"></button>
         <button id="btn-select" class="fab" type="button" aria-label="ゲームを選ぶ"></button>

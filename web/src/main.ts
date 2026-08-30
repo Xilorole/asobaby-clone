@@ -1,6 +1,6 @@
 import "./style.css";
 import type { GameInfo } from "./games/GameInfo";
-import type { GameView } from "./games/GameView";
+import type { GameView, Rect } from "./games/GameView";
 import { findById, games, randomGame } from "./games/GameRegistry";
 import { createGameSelection } from "./ui/gameSelection";
 import { createTuningConsole } from "./ui/tuningConsole";
@@ -62,7 +62,30 @@ class GameHost {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     this.currentGame?.onSizeChanged(width, height);
+    this.publishReservedRects();
   };
+
+  /**
+   * canvas の上に重なっている操作ボタンの位置をゲームに伝える。
+   * ボタンが開閉すると占有面積が変わるので、そのたびに呼び直す。
+   */
+  publishReservedRects(): void {
+    if (!this.currentGame) return;
+    const canvasRect = this.canvas.getBoundingClientRect();
+    const rects: Rect[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>("[data-reserved]")) {
+      if (el.hidden || el.offsetParent === null) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      rects.push({
+        x: r.left - canvasRect.left,
+        y: r.top - canvasRect.top,
+        width: r.width,
+        height: r.height,
+      });
+    }
+    this.currentGame.setReservedRects(rects);
+  }
 
   // ─── 入力 ──────────────────────────────────────
 
@@ -127,6 +150,7 @@ class GameHost {
     this.currentGame = game;
 
     game.onSizeChanged(this.canvas.clientWidth, this.canvas.clientHeight);
+    this.publishReservedRects();
     game.startGame();
 
     history.replaceState(null, "", `#${gameInfo.id}`);

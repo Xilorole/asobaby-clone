@@ -44,13 +44,18 @@ body {
 
 /* ─── フローティングボタン ─────────────────────── */
 
+/*
+ * 縦積みだと 3 個で 192px の柱になり、神経衰弱の右下のカードを
+ * 面積の 1/4 も覆っていた。横並びなら確保する帯は高さ 56px で済む。
+ * ゲーム側は data-reserved 経由でこの帯を避ける。
+ */
 #fab-bar {
   position: absolute;
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-direction: row;
+  gap: 10px;
 }
 
 .fab {

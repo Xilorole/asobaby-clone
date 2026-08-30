@@ -1,4 +1,4 @@
-import { GameView } from "../GameView";
+import { GameView, type Rect } from "../GameView";
 import { audio } from "../../audio/AudioEngine";
 import { TuningStore } from "../../tuning/TuningStore";
 
@@ -268,8 +268,10 @@ export class MemoryCardGame extends GameView {
     const n = this.cardCount();
     const gap = this.dpToPx(TUNING.cardGap);
     const menuH = this.dpToPx(MENU_AREA_DP);
+    // 下部の操作ボタンに潜り込まないよう、その帯も除く
+    const bottomInset = this.reservedInset("bottom");
     const usableW = this.screenWidth;
-    const usableH = this.screenHeight - menuH;
+    const usableH = this.screenHeight - menuH - bottomInset;
 
     let best = { cols: 1, rows: n, area: -Infinity, w: 0, h: 0 };
     for (let cols = 1; cols <= n; cols++) {
@@ -301,10 +303,11 @@ export class MemoryCardGame extends GameView {
     const menuH = this.dpToPx(MENU_AREA_DP);
     // カードの大きさと同じ前提で格子を組む (等間隔・端の余白も gap)。
     // 実際に使う幅 = cardW*cols + gap*(cols+1)。中央に寄せて余りを均す。
+    const bottomInset = this.reservedInset("bottom");
     const gridW = this.cardW * cols + gap * (cols + 1);
     const gridH = this.cardH * rows + gap * (rows + 1);
     const offX = (this.screenWidth - gridW) / 2;
-    const offY = menuH + (this.screenHeight - menuH - gridH) / 2;
+    const offY = menuH + (this.screenHeight - menuH - bottomInset - gridH) / 2;
     const stepX = this.cardW + gap;
     const stepY = this.cardH + gap;
     // 隣と重ならないよう、揺らぎは隙間 (gap) の 3 割まで (両側で最大 gap*0.6 < gap)。
@@ -323,7 +326,7 @@ export class MemoryCardGame extends GameView {
         const py = clamp(
           offY + gap + this.cardH / 2 + r * stepY + jy,
           this.cardH / 2 + menuH,
-          this.screenHeight - this.cardH / 2,
+          this.screenHeight - bottomInset - this.cardH / 2,
         );
         out.push({ x: px, y: py });
       }
@@ -608,6 +611,14 @@ export class MemoryCardGame extends GameView {
   }
 
   // ─── サイズ変更 ────────────────────────────────
+
+  override setReservedRects(rects: readonly Rect[]): void {
+    super.setReservedRects(rects);
+    // ボタンの位置が分かってから組み直さないと、下に潜ったままになる
+    if (this.screenWidth > 0 && this.screenHeight > 0) {
+      this.onSizeChanged(this.screenWidth, this.screenHeight);
+    }
+  }
 
   override onSizeChanged(width: number, height: number): void {
     super.onSizeChanged(width, height);

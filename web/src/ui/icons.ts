@@ -25,6 +25,7 @@ import rabbit from "lucide-static/icons/rabbit.svg?raw";
 import spade from "lucide-static/icons/spade.svg?raw";
 import sparkles from "lucide-static/icons/sparkles.svg?raw";
 import languages from "lucide-static/icons/languages.svg?raw";
+import piano from "lucide-static/icons/piano.svg?raw";
 
 const SOURCES = {
   settings,
@@ -41,6 +42,7 @@ const SOURCES = {
   spade,
   sparkles,
   languages,
+  piano,
 } as const;
 
 export type IconName = keyof typeof SOURCES;

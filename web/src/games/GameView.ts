@@ -5,6 +5,14 @@
  * Android 版 `GameView` (android/.../games/GameView.kt) の移植。
  * Choreographer によるフレームコールバックは `requestAnimationFrame` に置き換えている。
  */
+/** 画面上の矩形 (CSS px)。 */
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export abstract class GameView {
   /** 背景色 (draw で自動描画) */
   gameBgColor = "#FFFFFF";
@@ -14,6 +22,18 @@ export abstract class GameView {
 
   /** 画面高さ (CSS px) — resize 後に有効 */
   protected screenHeight = 0;
+
+  /**
+   * 画面上に浮いている操作ボタンが占める矩形 (CSS px)。
+   *
+   * ボタンは canvas の上に重なるので、ゲーム側が知らないと
+   * 触れないカードや泡がその下に潜り込んでしまう。
+   * 実際、神経衰弱の右下のカードは面積の 1/4 が隠れていた。
+   *
+   * 格子を組むゲームはここを避けて配置する。
+   * 泡や花火のように「どこにあってもいい」ものは無視してよい。
+   */
+  protected reservedRects: readonly Rect[] = [];
 
   protected readonly ctx: CanvasRenderingContext2D;
 
@@ -48,6 +68,37 @@ export abstract class GameView {
   onSizeChanged(width: number, height: number): void {
     this.screenWidth = width;
     this.screenHeight = height;
+  }
+
+  /**
+   * 操作ボタンが占める領域をホストから受け取る。
+   * ボタンの開閉などで変わるので、変わるたびに呼ばれる。
+   */
+  setReservedRects(rects: readonly Rect[]): void {
+    this.reservedRects = rects;
+  }
+
+  /**
+   * 指定した辺から確保しておくべき余白を返す。
+   * 例: 右下にボタンがあるなら `reservedInset("bottom")` がその高さを返す。
+   *
+   * 矩形との交差ではなく辺ごとの余白にするのは、
+   * 格子を組むゲームが「この帯は使わない」と単純に決められるようにするため。
+   */
+  protected reservedInset(side: "top" | "bottom" | "left" | "right"): number {
+    let inset = 0;
+    for (const r of this.reservedRects) {
+      const from =
+        side === "top"
+          ? r.y + r.height
+          : side === "bottom"
+            ? this.screenHeight - r.y
+            : side === "left"
+              ? r.x + r.width
+              : this.screenWidth - r.x;
+      inset = Math.max(inset, from);
+    }
+    return Math.max(0, inset);
   }
 
   // ─── 描画 ──────────────────────────────────────

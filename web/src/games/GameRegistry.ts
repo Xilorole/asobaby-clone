@@ -4,6 +4,7 @@ import { AnimalEmojiGame } from "./animal/AnimalEmojiGame";
 import { MemoryCardGame } from "./memory/MemoryCardGame";
 import { FireworksGame } from "./fireworks/FireworksGame";
 import { HiraganaGame } from "./hiragana/HiraganaGame";
+import { PianoGame } from "./piano/PianoGame";
 
 /**
  * 全ゲームの登録簿。
@@ -44,6 +45,13 @@ export const games: readonly GameInfo[] = [
     icon: "languages",
     description: "ひらがなをおぼえよう！タップすると読み上げてくれるよ！",
     factory: (ctx) => new HiraganaGame(ctx),
+  },
+  {
+    id: "piano",
+    name: "ピアノ",
+    icon: "piano",
+    description: "けんばんをタップしておとをならそう！",
+    factory: (ctx) => new PianoGame(ctx),
   },
 ];
 
