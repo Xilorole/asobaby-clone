@@ -6,6 +6,7 @@ import { createGameSelection } from "./ui/gameSelection";
 import { createTuningConsole } from "./ui/tuningConsole";
 import { requestWakeLock, releaseWakeLock } from "./ui/wakeLock";
 import { audio } from "./audio/AudioEngine";
+import { watchForUpdates } from "./swUpdate";
 
 /**
  * ゲームホスト。
@@ -21,6 +22,7 @@ class GameHost {
   /** 設定コンソール用。現在のゲームの統計を返す。 */
   getStats(): Record<string, string | number> {
     const base: Record<string, string | number> = {
+      "ビルド": __BUILD_ID__,
       "画面サイズ": `${Math.round(this.canvas.clientWidth)}×${Math.round(this.canvas.clientHeight)}`,
     };
     return { ...base, ...(this.currentGame?.getDebugStats() ?? {}) };
@@ -210,6 +212,9 @@ boot();
 // Service Worker の登録 (PWA インストールとオフライン動作のため)
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js");
+    void navigator.serviceWorker.register("/sw.js").then(() => {
+      // 新しいデプロイを拾って、遊びの邪魔にならない瞬間に適用する
+      watchForUpdates();
+    });
   });
 }
