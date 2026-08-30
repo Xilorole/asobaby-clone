@@ -439,7 +439,7 @@ body {
 /* ─── かけ算の関門 ─────────────────────────────── */
 
 .math-sheet {
-  width: min(400px, 100%);
+  width: min(340px, 100%);
   text-align: center;
 }
 
@@ -449,44 +449,77 @@ body {
   color: #8a94a0;
 }
 
-.math-question {
-  margin: 8px 0 20px;
-  font-size: 40px;
+.math-formula {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 22px;
+  font-size: 38px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.math-choices {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+.math-equals {
+  color: #a9b3bf;
 }
 
-.math-choice {
-  padding: 18px 0;
+.math-entry {
+  display: flex;
+  gap: 6px;
+}
+
+/* 入力済みも未入力も同じ幅にして、押すたびに式がずれないようにする */
+.math-digit {
+  width: 30px;
+  color: #4d96ff;
+}
+
+.math-digit.is-empty::after {
+  content: "";
+  display: block;
+  height: 3px;
+  margin-top: 34px;
+  border-radius: 2px;
+  background: #cfd8e3;
+}
+
+.math-pad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.math-key {
+  padding: 16px 0;
   border: none;
-  border-radius: 14px;
+  border-radius: 12px;
   background: #eef3f9;
   font: inherit;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.math-choice:active {
+.math-key:active {
   background: #dceafa;
 }
 
-/* 誤答。責める色は使わず、軽く揺らすだけにとどめる */
+/* 誤答。責める色は使わず、軽く揺らすだけにとどめる (振動と同時) */
 #math-gate.is-wrong .math-sheet {
-  animation: math-shake 0.3s ease;
+  animation: math-shake 0.32s ease;
+}
+
+#math-gate.is-wrong .math-digit {
+  color: #e08a8a;
 }
 
 @keyframes math-shake {
-  25% { transform: translateX(-6px); }
-  75% { transform: translateX(6px); }
+  20% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+  80% { transform: translateX(-4px); }
 }
 
 .math-cancel {
@@ -499,11 +532,4 @@ body {
   color: #8a94a0;
   font: inherit;
   cursor: pointer;
-}
-
-.math-progress {
-  margin: -12px 0 16px;
-  font-size: 14px;
-  letter-spacing: 4px;
-  color: #a9b3bf;
 }
