@@ -330,17 +330,56 @@ body {
   touch-action: pan-y;
 }
 
+.tuning-game {
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+/* 開いているゲームだけ、うっすら枠を出す */
+.tuning-game[open] {
+  padding-bottom: 4px;
+  box-shadow: inset 0 0 0 1px #e2e8f0;
+}
+
 .tuning-game-title {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0 0 8px;
+  margin: 0;
+  padding: 12px 10px;
   font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 既定の三角は消して、自前の chevron を使う */
+.tuning-game-title::-webkit-details-marker {
+  display: none;
 }
 
 .tuning-game-title .icon {
   width: 18px;
   height: 18px;
+  flex: none;
+}
+
+/* 末尾の chevron だけ右端へ寄せ、開くと反転させる */
+.tuning-game-title .icon:last-child {
+  margin-left: auto;
+  color: #94a3b8;
+  transition: transform 0.15s ease;
+}
+
+.tuning-game[open] > .tuning-game-title .icon:last-child {
+  transform: rotate(180deg);
+}
+
+.tuning-game-body {
+  padding: 0 10px;
 }
 
 .tuning-group {

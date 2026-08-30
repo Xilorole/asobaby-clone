@@ -20,6 +20,7 @@ import x from "lucide-static/icons/x.svg?raw";
 import droplets from "lucide-static/icons/droplets.svg?raw";
 import play from "lucide-static/icons/play.svg?raw";
 import copy from "lucide-static/icons/copy.svg?raw";
+import chevronDown from "lucide-static/icons/chevron-down.svg?raw";
 import rotateCcw from "lucide-static/icons/rotate-ccw.svg?raw";
 import rabbit from "lucide-static/icons/rabbit.svg?raw";
 import spade from "lucide-static/icons/spade.svg?raw";
@@ -37,6 +38,7 @@ const SOURCES = {
   droplets,
   play,
   copy,
+  "chevron-down": chevronDown,
   "rotate-ccw": rotateCcw,
   rabbit,
   spade,

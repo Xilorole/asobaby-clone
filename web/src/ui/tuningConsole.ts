@@ -18,19 +18,21 @@ import { createIcon, setIcon, type IconName } from "./icons";
 
 interface StatsSource {
   getStats(): Record<string, string | number>;
+  /** いま遊んでいるゲームの id。そのゲームの設定だけを開いた状態にする。 */
+  getCurrentGameId(): string | null;
 }
 
 type AnyStore = TuningStore<Record<string, number>>;
 const asAny = (s: unknown): AnyStore => s as AnyStore;
 
 // ゲームを追加したらここに足す (GameRegistry と同じ並びにしておく)
-const STORES: { title: string; icon: IconName; store: AnyStore }[] = [
-  { title: "あわあわ", icon: "droplets", store: asAny(bubbleTuning) },
-  { title: "どうぶつ", icon: "rabbit", store: asAny(animalTuning) },
-  { title: "しんけいすいじゃく", icon: "spade", store: asAny(memoryTuning) },
-  { title: "はなび", icon: "sparkles", store: asAny(fireworksTuning) },
-  { title: "ひらがな", icon: "languages", store: asAny(hiraganaTuning) },
-  { title: "ピアノ", icon: "piano", store: asAny(pianoTuning) },
+const STORES: { id: string; title: string; icon: IconName; store: AnyStore }[] = [
+  { id: "bubble_pop", title: "あわあわ", icon: "droplets", store: asAny(bubbleTuning) },
+  { id: "animal_emoji", title: "どうぶつ", icon: "rabbit", store: asAny(animalTuning) },
+  { id: "memory_card", title: "しんけいすいじゃく", icon: "spade", store: asAny(memoryTuning) },
+  { id: "fireworks", title: "はなび", icon: "sparkles", store: asAny(fireworksTuning) },
+  { id: "hiragana", title: "ひらがな", icon: "languages", store: asAny(hiraganaTuning) },
+  { id: "piano", title: "ピアノ", icon: "piano", store: asAny(pianoTuning) },
 ];
 
 export function createTuningConsole(statsSource: StatsSource): {
@@ -71,18 +73,15 @@ export function createTuningConsole(statsSource: StatsSource): {
     );
   };
 
-  const buildSliders = (): void => {
-    const fragments: HTMLElement[] = [];
+  /** 展開されているゲーム。既定では「いま遊んでいるゲーム」だけが入る。 */
+  const expanded = new Set<string>();
 
-    for (const { title, icon, store } of STORES) {
-      const section = document.createElement("section");
-      section.className = "tuning-game";
+  /** 1ゲーム分のスライダー群。開かれるまで作らない。 */
+  const buildGroups = (store: AnyStore): HTMLElement => {
+    const wrap = document.createElement("div");
+    wrap.className = "tuning-game-body";
 
-      const heading = document.createElement("h2");
-      heading.className = "tuning-game-title";
-      heading.append(createIcon(icon), document.createTextNode(title));
-      section.append(heading);
-
+    {
       for (const group of store.groups) {
         const groupEl = document.createElement("div");
         groupEl.className = "tuning-group";
@@ -146,29 +145,60 @@ export function createTuningConsole(statsSource: StatsSource): {
           groupEl.append(row);
         }
 
-        section.append(groupEl);
+        wrap.append(groupEl);
       }
-
-      fragments.push(section);
     }
 
-    body.replaceChildren(...fragments);
+    return wrap;
+  };
+
+  const buildSliders = (): void => {
+    const sections: HTMLElement[] = [];
+
+    for (const { id, title, icon, store } of STORES) {
+      const section = document.createElement("details");
+      section.className = "tuning-game";
+      section.open = expanded.has(id);
+
+      const heading = document.createElement("summary");
+      heading.className = "tuning-game-title";
+      heading.append(createIcon(icon), document.createTextNode(title));
+      heading.append(createIcon("chevron-down"));
+      section.append(heading);
+
+      // 開いたときに初めて中身を作る。閉じたままの5本分は DOM に載せない。
+      const fill = (): void => {
+        if (section.querySelector(".tuning-game-body")) return;
+        section.append(buildGroups(store));
+      };
+      if (section.open) fill();
+
+      section.addEventListener("toggle", () => {
+        if (section.open) {
+          fill();
+          expanded.add(id);
+        } else {
+          expanded.delete(id);
+        }
+      });
+
+      sections.push(section);
+    }
+
+    body.replaceChildren(...sections);
   };
 
   const refreshSliderValues = (): void => {
-    for (const { store } of STORES) {
-      for (const group of store.groups) {
-        for (const field of group.fields) {
-          const slider = document.querySelector<HTMLInputElement>(`#tune-${field.key}`);
-          if (slider) slider.value = String(store.values[field.key]);
-        }
-      }
-    }
     buildSliders();
   };
 
   const open = (): void => {
     overlay.hidden = false;
+    // 開くたびに「いまのゲーム」へ合わせ直す。前に開いた別ゲームは畳む。
+    const currentId = statsSource.getCurrentGameId();
+    expanded.clear();
+    if (currentId !== null) expanded.add(currentId);
+    buildSliders();
     renderStats();
     statsTimer = window.setInterval(renderStats, 200);
   };

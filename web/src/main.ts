@@ -30,6 +30,11 @@ class GameHost {
     return { ...base, ...(this.currentGame?.getDebugStats() ?? {}) };
   }
 
+  /** 設定コンソール用。いま遊んでいるゲームの id。 */
+  getCurrentGameId(): string | null {
+    return this.currentGameId;
+  }
+
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const ctx = canvas.getContext("2d", { alpha: false });
