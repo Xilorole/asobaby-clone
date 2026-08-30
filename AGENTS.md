@@ -2,9 +2,24 @@
 
 ## Repository Overview
 
-- **App**: Asobaby — 子供向けミニゲームアプリ (Android Native / Kotlin)
-- **Package**: `dev.asobaby.app`
-- **Build**: Gradle (Kotlin DSL), minSdk 24, targetSdk 35
+- **App**: Asobaby — 子供向けミニゲームアプリ
+- **移植中**: Android ネイティブ (Kotlin) → **Web (Azure Static Web Apps)**。最終的に Web 一本にする
+- **Web**: `web/` — TypeScript + Vite、PWA (standalone) 前提
+- **Android (移植元 / 段階的に廃止)**: `android/`、`dev.asobaby.app`、Gradle (Kotlin DSL)、minSdk 24、targetSdk 35
+
+> ⚠️ **全 5 ゲームの移植は完了した**。`android/` はもはや参照専用で、
+> ソースと Android 向けワークフロー (`build.yml` / `check-version.yml` / `staging.yml`) は
+> いつ削除してもよい状態にある。
+
+## Web (`web/`)
+
+- 詳細は `web/README.md` を参照
+- コード: TypeScript (strict)。外部ランタイム依存なし (Vite / TypeScript は devDependency のみ)
+- 描画は `<canvas>` 2D。ゲームエンジンは使わない (Android 版の Canvas 描画をそのまま写す方針)
+- ゲーム追加: `src/games/<game_id>/<GameName>Game.ts` を `GameView` 継承で作り、`GameRegistry.ts` に登録
+- 変更後は必ず `cd web && npm run build` (型チェック込み) が通ること
+- デプロイ: `.github/workflows/azure-static-web-apps.yml` (`web/**` の変更で発火)。
+  シークレット `AZURE_STATIC_WEB_APPS_API_TOKEN` が必要
 
 ## Project Structure
 
@@ -68,7 +83,7 @@ android/app/src/main/kotlin/dev/asobaby/app/
 | **Staging Build** | `.github/workflows/staging.yml` | PR to `main` | Build debug APK, upload artifact |
 | **Check Version** | `.github/workflows/check-version.yml` | PR to `main` (runs automatically, no approval needed) | Block if version not bumped |
 | **Build & Release** | `.github/workflows/build.yml` | Push to `main` (merge) | Auto-tag, build release APK, create GitHub Release |
-| **Deploy Content** | `.github/workflows/deploy-content.yml` | Push to `main` (game_specs/**) | Deploy game content to Azure |
+| **Deploy Web (SWA)** | `.github/workflows/azure-static-web-apps.yml` | Push / PR to `main` (web/**) | Build & deploy the web app to Azure Static Web Apps (PR gets a preview env) |
 | **Setup Branch Protection** | `.github/workflows/setup-branch-protection.yml` | Manual (`workflow_dispatch`) | Configures required status check on `main` |
 
 > **⚠️ One-time setup required**: Run the **Setup Branch Protection** workflow once (Actions → Setup Branch Protection → Run workflow) to enforce the version check as a required status check. Without this, PRs can be merged even when the check fails.

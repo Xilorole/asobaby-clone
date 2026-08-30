@@ -3,6 +3,9 @@ name: Build & Release
 on:
   push:
     branches: [main]
+    paths:
+      - "android/**"
+      - "scripts/**"
 
 jobs:
   build:

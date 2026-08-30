@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#E8F4FD" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <title>Asobaby</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!--
+        設定は大人だけのもの。子供の指が届く右下の並びから外し、
+        右上に「すかし」として置く。円も影も付けないので、
+        押せるものだと気づかれにくい。
+      -->
+      <button id="btn-tune" class="watermark" type="button" aria-label="設定コンソール"></button>
+
+      <!--
+        操作ボタンは canvas の上に重なる。data-reserved を付けておくと
+        ホストがゲームに位置を伝え、格子を組むゲームがその下を避ける。
+      -->
+      <div id="fab-bar" data-reserved>
+        <button id="btn-sound" class="fab" type="button" aria-label="音を消す"></button>
+        <button id="btn-random" class="fab" type="button" aria-label="ランダムに切り替え"></button>
+        <button id="btn-select" class="fab" type="button" aria-label="ゲームを選ぶ"></button>
+      </div>
+
+      <div id="math-gate" class="overlay" hidden>
+        <div class="sheet math-sheet">
+          <p class="math-lead">おとなのひとへ</p>
+          <div class="math-formula">
+            <span id="math-question" class="math-question"></span>
+            <span class="math-equals">=</span>
+            <span id="math-entry" class="math-entry"></span>
+          </div>
+          <div id="math-pad" class="math-pad"></div>
+          <button id="btn-math-cancel" class="math-cancel" type="button">とじる</button>
+        </div>
+      </div>
+
+      <div id="tuning-console" class="overlay" hidden>
+        <div class="sheet tuning-sheet">
+          <div class="tuning-topbar">
+            <h1 class="sheet-title">設定コンソール</h1>
+            <button id="btn-close-tuning" class="tuning-close" type="button" aria-label="閉じる"></button>
+          </div>
+          <div id="tuning-stats" class="tuning-stats"></div>
+          <div id="tuning-body" class="tuning-scroll"></div>
+          <div class="tuning-actions">
+            <button id="btn-copy-tuning" class="tuning-action" type="button">値をコピー</button>
+            <button id="btn-reset-tuning" class="tuning-action" type="button">既定値に戻す</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="game-selection" class="overlay" hidden>
+        <div class="sheet">
+          <h1 class="sheet-title">あそびをえらぶ</h1>
+          <ul id="game-list" class="game-list"></ul>
+          <button id="btn-close-selection" class="close-btn" type="button">とじる</button>
+        </div>
+      </div>
+
+      <div id="start-gate" class="overlay">
+        <button id="btn-start" class="start-btn" type="button">
+          <span class="start-icon" aria-hidden="true"></span>
+          <span class="start-label">あそぶ</span>
+        </button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
